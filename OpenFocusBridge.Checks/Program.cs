@@ -110,9 +110,12 @@ try
     Directory.CreateDirectory(keepSrc); Directory.CreateDirectory(keepDst);
     File.WriteAllText(Path.Combine(keepSrc, "v1.tif"), "1"); File.WriteAllText(Path.Combine(keepSrc, "v2.tif"), "2");
     File.WriteAllText(Path.Combine(keepDst, "v1.tif"), "old");
-    var kept = C1TaskFile.CopyInputsForKeeping([Path.Combine(keepSrc, "v1.tif"), Path.Combine(keepSrc, "v2.tif"), Path.Combine(keepSrc, "none.tif")], keepDst);
-    Check(kept.Select(Path.GetFileName).SequenceEqual(["v1 (2).tif", "v2.tif"]) && File.ReadAllText(Path.Combine(keepDst, "v1.tif")) == "old",
-        "中間ファイルを残すときは結果フォルダーへ写す（既存は上書きしない）");
+    File.WriteAllText(Path.Combine(keepDst, "v1_ofb-20261214-201918.tif"), "old");
+    var kept = C1TaskFile.CopyInputsForKeeping([Path.Combine(keepSrc, "v1.tif"), Path.Combine(keepSrc, "v2.tif"), Path.Combine(keepSrc, "none.tif")], keepDst,
+        new DateTime(2026, 12, 14, 20, 19, 18));
+    Check(kept.Select(Path.GetFileName).SequenceEqual(["v1_ofb-20261214-201918 (2).tif", "v2_ofb-20261214-201918.tif"])
+          && File.ReadAllText(Path.Combine(keepDst, "v1.tif")) == "old" && File.ReadAllText(Path.Combine(keepDst, "v1_ofb-20261214-201918.tif")) == "old",
+        "中間ファイルを残すときは結果フォルダーへ操作ごとの名前で写す（元の名前・既存は使わない）");
 
     // --- SingleInstance ---
     var name = "OpenFocusBridge.Checks-" + Guid.NewGuid().ToString("N");
