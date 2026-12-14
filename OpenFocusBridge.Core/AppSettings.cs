@@ -10,6 +10,7 @@ public sealed class AppSettings
 
     public string MethodId { get; set; } = StackOptions.DefaultMethodId;
     public string FormatId { get; set; } = StackOptions.DefaultFormatId;
+    public string AlignmentId { get; set; } = StackOptions.DefaultAlignmentId;
 
     /// <summary>終了時に、受け取ったファイル（Capture Oneが書き出した中間ファイル）を削除する。</summary>
     public bool DeleteIntermediates { get; set; } = true;
@@ -51,6 +52,7 @@ public sealed class AppSettings
     {
         MethodId = StackOptions.MethodOrDefault(MethodId).Id;
         FormatId = StackOptions.FormatOrDefault(FormatId).Id;
+        AlignmentId = StackOptions.AlignmentOrDefault(AlignmentId).Id;
         if (string.IsNullOrWhiteSpace(OpenFocusPath)) OpenFocusPath = DefaultOpenFocusPath;
     }
 }

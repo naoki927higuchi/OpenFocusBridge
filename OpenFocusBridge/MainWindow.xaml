@@ -62,10 +62,13 @@
         <Grid Grid.Row="2" Margin="0,12,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="230"/>
-                <ColumnDefinition Width="24"/>
+                <ColumnDefinition Width="210"/>
+                <ColumnDefinition Width="20"/>
                 <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="150"/>
+                <ColumnDefinition Width="170"/>
+                <ColumnDefinition Width="20"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="130"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
             <Grid.RowDefinitions>
@@ -74,18 +77,25 @@
             </Grid.RowDefinitions>
             <TextBlock Grid.Column="0" Text="方式：" VerticalAlignment="Center" Margin="0,0,6,0"/>
             <ComboBox Grid.Column="1" x:Name="MethodCombo" DisplayMemberPath="Label" SelectionChanged="OnOptionChanged"/>
-            <TextBlock Grid.Column="3" Text="保存形式：" VerticalAlignment="Center" Margin="0,0,6,0"/>
-            <ComboBox Grid.Column="4" x:Name="FormatCombo" DisplayMemberPath="Label" SelectionChanged="OnOptionChanged"/>
-            <CheckBox Grid.Column="5" x:Name="DeleteCheck" Content="終了時に中間ファイルを削除" VerticalAlignment="Center" Margin="24,0,0,0"
+            <TextBlock Grid.Column="3" Text="位置合わせ：" VerticalAlignment="Center" Margin="0,0,6,0"/>
+            <ComboBox Grid.Column="4" x:Name="AlignCombo" DisplayMemberPath="Label" SelectionChanged="OnOptionChanged"
+                      ToolTip="OpenFocusの -a。ピント位置で像の大きさが変わる（フォーカスブリージング）レンズでは位置合わせを使います。"/>
+            <TextBlock Grid.Column="6" Text="保存形式：" VerticalAlignment="Center" Margin="0,0,6,0"/>
+            <ComboBox Grid.Column="7" x:Name="FormatCombo" DisplayMemberPath="Label" SelectionChanged="OnOptionChanged"/>
+            <CheckBox Grid.Column="8" x:Name="DeleteCheck" Content="終了時に中間ファイルを削除" VerticalAlignment="Center" Margin="24,0,0,0"
                       ToolTip="ONにすると、合成でもキャンセルでも、終了時に受け取った画像ファイル（Capture Oneが書き出した中間ファイル）を削除します。ごみ箱には移しません。"/>
 
             <TextBlock Grid.Row="1" Grid.Column="0" Text="保存先：" VerticalAlignment="Center" Margin="0,8,6,0"/>
-            <TextBox Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="5" x:Name="OutputText" IsReadOnly="True"
+            <TextBox Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="8" x:Name="OutputText" IsReadOnly="True"
                      Margin="0,8,0,0" Background="#F4F4F4" BorderThickness="0" Padding="4,3"/>
         </Grid>
 
         <!-- 起動・キャンセル -->
         <DockPanel Grid.Row="3" Margin="0,12,0,0" LastChildFill="False">
+            <StackPanel DockPanel.Dock="Left" x:Name="RunPanel" Orientation="Horizontal" Visibility="Collapsed" VerticalAlignment="Center">
+                <ProgressBar x:Name="RunProgress" Width="160" Height="14" IsIndeterminate="True" Margin="0,0,10,0"/>
+                <TextBlock x:Name="RunText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="560"/>
+            </StackPanel>
             <TextBlock DockPanel.Dock="Left" x:Name="CommandText" Foreground="#666" VerticalAlignment="Center"
                        TextTrimming="CharacterEllipsis" MaxWidth="700" FontFamily="Consolas" FontSize="12"/>
             <Button DockPanel.Dock="Right" x:Name="CancelButton" Content="キャンセル" Width="110" Height="32"

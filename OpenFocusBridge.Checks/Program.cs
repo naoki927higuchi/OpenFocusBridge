@@ -41,20 +41,27 @@ try
 
     // --- StackOptions ---
     var tiff = StackOptions.FormatOrDefault("TIFF");
-    var outPath = StackOptions.ProposeOutputPath(@"C:\d\img_001.tif", tiff, p => p == @"C:\d\img_001_stack.tif");
-    Check(outPath == @"C:\d\img_001_stack (2).tif", $"保存先の案と同名回避（{outPath}）");
-    var args2 = StackOptions.CliArguments(@"C:\t", @"C:\d\o.tif", StackOptions.MethodOrDefault("B"));
-    Check(args2.SequenceEqual(["-i", @"C:\t", "-o", @"C:\d\o.tif", "-m", "openfocus_b"]), "CLI引数（方式B）");
-    Check(StackOptions.MethodOrDefault("Z").Id == "A" && StackOptions.FormatOrDefault(null).Id == "TIFF", "未知の値は既定（A・TIFF）");
+    var stamp = new DateTime(2026, 12, 14, 20, 30, 15);
+    var outPath = StackOptions.ProposeOutputPath(@"E:\d", @"C:\t\XT501277.tif", @"C:\t\XT501280.tif", tiff, stamp,
+        p => p == @"E:\d\XT501277-XT501280_stack-20261214-203015.tif");
+    Check(outPath == @"E:\d\XT501277-XT501280_stack-20261214-203015 (2).tif", $"保存先：先頭-末尾_stack-日時、同名回避（{outPath}）");
+    var args2 = StackOptions.CliArguments(@"C:\t", @"C:\d\o.tif", StackOptions.MethodOrDefault("B"), StackOptions.AlignmentOrDefault(null));
+    Check(args2.SequenceEqual(["-i", @"C:\t", "-o", @"C:\d\o.tif", "-m", "openfocus_b", "-a", "ecc", "--frame-order", "name", "--json-progress"]),
+        "CLI引数（方式B・位置合わせの既定ECC）");
+    Check(StackOptions.MethodOrDefault("Z").Id == "A" && StackOptions.FormatOrDefault(null).Id == "TIFF" && StackOptions.AlignmentOrDefault("x").Id == "ecc",
+        "未知の値は既定（A・TIFF・ECC）");
+    Check(StackOptions.Alignments.Select(a => a.CliValue).SequenceEqual(["none", "ecc", "homography", "both", "openfocus"]), "位置合わせはOpenFocusの -a の選択肢");
 
     // --- AppSettings ---
     var sp = Path.Combine(work, "settings.json");
-    new AppSettings { MethodId = "C", FormatId = "PNG" }.Save(sp);
+    new AppSettings { MethodId = "C", FormatId = "PNG", AlignmentId = "openfocus" }.Save(sp);
     var loaded = AppSettings.Load(sp);
-    Check(loaded.MethodId == "C" && loaded.FormatId == "PNG", "前回の選択を保存・読込");
-    File.WriteAllText(sp, "{\"MethodId\":\"X\",\"FormatId\":\"GIF\"}");
+    Check(loaded.MethodId == "C" && loaded.FormatId == "PNG" && loaded.AlignmentId == "openfocus", "前回の選択（方式・保存形式・位置合わせ）を保存・読込");
+    File.WriteAllText(sp, "{\"MethodId\":\"X\",\"FormatId\":\"GIF\",\"AlignmentId\":\"zzz\"}");
     loaded = AppSettings.Load(sp);
-    Check(loaded.MethodId == "A" && loaded.FormatId == "TIFF", "不正な設定値は既定へ戻す");
+    Check(loaded.MethodId == "A" && loaded.FormatId == "TIFF" && loaded.AlignmentId == "ecc", "不正な設定値は既定へ戻す");
+    File.WriteAllText(sp, "{\"MethodId\":\"B\"}");
+    Check(AppSettings.Load(sp).AlignmentId == "ecc", "位置合わせの記録がない古い設定はECC");
 
     var fresh = AppSettings.Load(Path.Combine(work, "none.json"));
     Check(fresh.DeleteIntermediates && fresh.OpenFocusPath == @"C:\Program Files\OpenFocus\OpenFocus.exe", "既定：中間ファイルを削除・OpenFocusの既定の場所");
@@ -64,8 +71,55 @@ try
     File.WriteAllText(sp, "{\"OpenFocusPath\":\"  \"}");
     Check(AppSettings.Load(sp).OpenFocusPath == AppSettings.DefaultOpenFocusPath, "空のOpenFocusの場所は既定へ戻す");
     Check(StackOptions.Formats.Select(f => f.Extension).SequenceEqual([".tif", ".png", ".jpg", ".bmp", ".webp"]), "保存形式はOpenFocusの出力形式（TIFF/PNG/JPEG/BMP/WebP）");
-    var cmd = StackOptions.CommandLineForDisplay(AppSettings.DefaultOpenFocusPath, StackOptions.CliArguments(@"C:\t", @"C:\d\o.tif", StackOptions.MethodOrDefault("A")));
-    Check(cmd == "\"C:\\Program Files\\OpenFocus\\OpenFocus.exe\" -i C:\\t -o C:\\d\\o.tif -m openfocus_a", $"表示用のコマンド行（{cmd}）");
+    var cmd = StackOptions.CommandLineForDisplay(AppSettings.DefaultOpenFocusPath,
+        StackOptions.CliArguments(@"C:\t", @"C:\d\o.tif", StackOptions.MethodOrDefault("A"), StackOptions.AlignmentOrDefault("none")));
+    Check(cmd == "\"C:\\Program Files\\OpenFocus\\OpenFocus.exe\" -i C:\\t -o C:\\d\\o.tif -m openfocus_a -a none --frame-order name --json-progress",
+        $"表示用のコマンド行（{cmd}）");
+
+    // --- WorkFolder（ハードリンクの作業フォルダー） ---
+    var wsrc = Path.Combine(work, "wf 画像");
+    Directory.CreateDirectory(wsrc);
+    string[] wIn = [Path.Combine(wsrc, "b.tif"), Path.Combine(wsrc, "a.tif"), Path.Combine(wsrc, "ro.tif")];
+    foreach (var f in wIn) File.WriteAllText(f, Path.GetFileName(f));
+    File.SetAttributes(wIn[2], FileAttributes.ReadOnly);
+    var stale = Path.Combine(wsrc, WorkFolder.Prefix + "old");
+    Directory.CreateDirectory(stale); File.WriteAllText(Path.Combine(stale, "x.tif"), "x");
+    Directory.SetCreationTime(stale, DateTime.Now.AddHours(-7));
+    var recent = Path.Combine(wsrc, WorkFolder.Prefix + "recent");
+    Directory.CreateDirectory(recent);
+    string wfPath;
+    using (var wf = WorkFolder.Create(wIn))
+    {
+        wfPath = wf.Path;
+        Check(Path.GetDirectoryName(wf.Path) == wsrc && Path.GetFileName(wf.Path).StartsWith(WorkFolder.Prefix)
+              && new DirectoryInfo(wf.Path).Attributes.HasFlag(FileAttributes.Hidden), "作業フォルダーは先頭の画像のフォルダーに隠しで作る");
+        Check(Directory.GetFiles(wf.Path).Select(Path.GetFileName).Order(StringComparer.Ordinal).SequenceEqual(["0001_b.tif", "0002_a.tif", "0003_ro.tif"]),
+            "一覧の順に 0001_元の名前 でハードリンクする");
+        File.AppendAllText(wf.Links[0], "+");
+        Check(File.ReadAllText(wIn[0]) == "b.tif+", "作業フォルダーの中身は元の画像へのハードリンク");
+        Check(!Directory.Exists(stale) && Directory.Exists(recent), "6時間より古い作業フォルダーだけを消す");
+    }
+    Check(!Directory.Exists(wfPath) && wIn.All(File.Exists), "作業フォルダーはフォルダーごと消え、元の画像は残る");
+    Check(File.GetAttributes(wIn[2]).HasFlag(FileAttributes.ReadOnly), "読み取り専用の画像の属性は元のまま");
+    File.SetAttributes(wIn[2], FileAttributes.Normal);
+    try
+    {
+        WorkFolder.Create([wIn[0], @"Z:\nowhere\x.tif"]);
+        Check(false, "作れないハードリンクはエラー");
+    }
+    catch (IOException ex)
+    {
+        Check(ex.Message.Contains("ハードリンク") && Directory.GetDirectories(wsrc, WorkFolder.Prefix + "2*").Length == 0,
+            "ハードリンクを作れなければエラーにし、作りかけの作業フォルダーを消す");
+    }
+    Check(!WorkFolder.TryDeleteDirectory(wsrc) && Directory.Exists(wsrc), "作業フォルダーの名前でないフォルダーは消さない");
+
+    // --- OpenFocusRunner（進捗の読み取り） ---
+    var rr = new OpenFocusRunner.Result();
+    Check(OpenFocusRunner.ParseEvent("{\"event\": \"load\", \"done\": 1, \"total\": 1, \"frames\": 3}")?.Text.Contains("3枚") == true, "進捗：読み込み");
+    OpenFocusRunner.ParseEvent("{\"event\": \"done\", \"ok\": true, \"exit_code\": 0, \"outputs\": [\"C:\\\\o\\\\r.tif\"]}", rr);
+    Check(rr.DoneOk == true && rr.Outputs.SequenceEqual([@"C:\o\r.tif"]), "進捗：done の ok と出力");
+    Check(OpenFocusRunner.ParseEvent("Loaded 3 image(s)") == null, "JSONでない行は無視");
 
     // --- IntermediateFiles ---
     var del = Path.Combine(work, "del");

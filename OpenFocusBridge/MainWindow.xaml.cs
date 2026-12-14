@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Threading;
 using OpenFocusBridge.Core;
 
 namespace OpenFocusBridge;
@@ -13,36 +15,50 @@ public partial class MainWindow : Window
     private readonly AppSettings _settings = AppSettings.Load();
     private bool _loadingOptions;
 
-    /// <summary>Capture Oneプラグインから起動されたときのタスク。null なら「プログラムから開く」経由。</summary>
+    /// <summary>Capture Oneプラグインから起動されたときのタスク。null なら直接（または「プログラムから開く」で）起動。</summary>
     private readonly C1TaskFile.Task? _c1Task;
     private bool _c1ResultWritten;
+
+    // 合成中の状態
+    private CancellationTokenSource? _runCancel;
+    private bool _closeAfterRun;
+    private readonly DispatcherTimer _elapsedTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly Stopwatch _elapsed = new();
+    private string _stageText = "";
 
     public MainWindow(C1TaskFile.Task? c1Task = null)
     {
         _c1Task = c1Task;
         InitializeComponent();
         var ver = typeof(MainWindow).Assembly.GetName().Version;
-        Title = $"OpenFocusBridge {ver?.ToString(3)}" + (c1Task != null ? "（Capture Oneから）" : "") + "（モック：合成は未実装）";
+        Title = $"OpenFocusBridge {ver?.ToString(3)}" + (c1Task != null ? "（Capture Oneから）" : "");
         if (c1Task != null)
-            DeleteCheck.ToolTip = "OFFにすると、Capture Oneが書き出した中間ファイルも結果と一緒にCapture Oneへ取り込みます（Keep processed variants に相当）。"
-                + "ONならCapture Oneの一時フォルダーに残したままにします。";
+            DeleteCheck.ToolTip = "OFFにすると、Capture Oneが書き出した中間ファイルも合成結果と一緒にCapture Oneへ取り込みます（Keep processed variants に相当）。"
+                + "ONなら合成結果だけを取り込みます（中間ファイルはCapture Oneが自分の一時フォルダーから消します）。";
 
         FileList.ItemsSource = _items;
 
         _loadingOptions = true;
         MethodCombo.ItemsSource = StackOptions.Methods;
+        AlignCombo.ItemsSource = StackOptions.Alignments;
         FormatCombo.ItemsSource = StackOptions.Formats;
         MethodCombo.SelectedItem = StackOptions.MethodOrDefault(_settings.MethodId);
+        AlignCombo.SelectedItem = StackOptions.AlignmentOrDefault(_settings.AlignmentId);
         FormatCombo.SelectedItem = StackOptions.FormatOrDefault(_settings.FormatId);
         DeleteCheck.IsChecked = _settings.DeleteIntermediates;
         _loadingOptions = false;
 
+        _elapsedTimer.Tick += (_, _) => UpdateRunText();
         Refresh();
     }
+
+    private bool IsRunning => _runCancel != null;
 
     /// <summary>受け取ったファイルを一覧へ加える（起動時の引数・後から起動された分の両方）。UIスレッドで呼ぶ。</summary>
     public void AddFiles(IReadOnlyList<string> paths)
     {
+        // 合成中に後から届いた分は加えない（合成の対象が途中で変わらないように）。
+        if (IsRunning) return;
         var merged = InputFiles.Merge(_items.Select(i => i.FullPath), paths);
         var added = new List<FileItem>();
         _items.Clear();
@@ -73,9 +89,21 @@ public partial class MainWindow : Window
         Refresh();
     }
 
+    private StackMethod SelectedMethod => MethodCombo.SelectedItem as StackMethod ?? StackOptions.MethodOrDefault(null);
+    private StackAlignment SelectedAlignment => AlignCombo.SelectedItem as StackAlignment ?? StackOptions.AlignmentOrDefault(null);
+    private OutputFormat SelectedFormat => FormatCombo.SelectedItem as OutputFormat ?? StackOptions.FormatOrDefault(null);
+
+    /// <summary>保存先のフォルダー：Capture Oneから起動されたときはCapture Oneが指定した結果フォルダー、それ以外は先頭の画像のフォルダー。</summary>
+    private string OutputFolder =>
+        _c1Task is { DestinationFolder.Length: > 0 } ? _c1Task.DestinationFolder : Path.GetDirectoryName(_items[0].FullPath) ?? "";
+
+    private string ProposeOutput(DateTime now) =>
+        StackOptions.ProposeOutputPath(OutputFolder, _items[0].FullPath, _items[^1].FullPath, SelectedFormat, now);
+
     /// <summary>概要・警告・保存先・ボタンの状態を更新する。</summary>
     private void Refresh()
     {
+        if (IsRunning) return;
         int total = _items.Count;
         int loading = _items.Count(i => i.Probe == null);
         int bad = _items.Count(i => i.Probe != null && !i.IsOk);
@@ -92,18 +120,12 @@ public partial class MainWindow : Window
         if (!File.Exists(_settings.OpenFocusPath)) warnings.Add("OpenFocusが見つかりません（［設定］→［OpenFocusの場所］）");
         WarningText.Text = string.Join("　", warnings);
 
-        var method = MethodCombo.SelectedItem as StackMethod ?? StackOptions.MethodOrDefault(null);
-        var format = FormatCombo.SelectedItem as OutputFormat ?? StackOptions.FormatOrDefault(null);
         if (total > 0)
         {
-            // Capture Oneから起動されたときは、Capture Oneが指定した結果フォルダーに保存する。
-            var basis = _c1Task is { DestinationFolder.Length: > 0 }
-                ? Path.Combine(_c1Task.DestinationFolder, _items[0].FileName)
-                : _items[0].FullPath;
-            var output = StackOptions.ProposeOutputPath(basis, format);
+            var output = ProposeOutput(DateTime.Now);
             OutputText.Text = output;
             CommandText.Text = StackOptions.CommandLineForDisplay(_settings.OpenFocusPath,
-                StackOptions.CliArguments("<一時フォルダー>", output, method));
+                StackOptions.CliArguments("<作業フォルダー>", output, SelectedMethod, SelectedAlignment));
         }
         else
         {
@@ -120,45 +142,181 @@ public partial class MainWindow : Window
         Refresh();
     }
 
-    private void OnStart(object sender, RoutedEventArgs e)
+    private async void OnStart(object sender, RoutedEventArgs e)
     {
-        var method = (StackMethod)MethodCombo.SelectedItem;
-        var format = (OutputFormat)FormatCombo.SelectedItem;
+        if (IsRunning || _items.Count < 2) return;
+        var method = SelectedMethod;
+        var alignment = SelectedAlignment;
+        var format = SelectedFormat;
 
         // 前回の選択として記録する。
         _settings.MethodId = method.Id;
+        _settings.AlignmentId = alignment.Id;
         _settings.FormatId = format.Id;
         SaveSettings();
 
-        // モック：合成（ハードリンク・CLI実行・保存）は次の段階で実装する。合成後と同じく、ここで終了する。
-        var nl = Environment.NewLine;
-        MessageBox.Show(this,
-            "モックのため合成は行いません。実装後は次を実行します。" + nl + nl +
-            $"対象：{_items.Count}枚" + nl +
-            $"方式：{method.Label}" + nl +
-            $"保存先：{OutputText.Text}" + nl + nl +
-            CommandText.Text + nl + nl +
-            (_c1Task != null
-                ? (DeleteCheck.IsChecked == true ? "OKで終了します（中間ファイルはCapture Oneへ取り込みません）。" : "OKで終了し、中間ファイルを結果フォルダーへ写してCapture Oneへ取り込ませます。")
-                : (DeleteCheck.IsChecked == true ? "OKで終了し、受け取った中間ファイルを削除します。" : "OKで終了します（中間ファイルは残します）。")),
-            "OpenFocusBridge（モック）", MessageBoxButton.OK, MessageBoxImage.Information);
+        var inputs = _items.Select(i => i.FullPath).ToList();
+        var output = ProposeOutput(DateTime.Now);
+        OutputText.Text = output;
 
+        SetRunning(true);
+        RunOutcome outcome;
+        try
+        {
+            outcome = await RunStackAsync(inputs, output, method, alignment, _runCancel!.Token);
+        }
+        catch (Exception ex)
+        {
+            outcome = RunOutcome.Fail("合成の準備中にエラーが発生しました。" + Environment.NewLine + ex.Message);
+        }
+        finally
+        {
+            SetRunning(false);
+        }
+
+        if (outcome.Success)
+        {
+            if (_c1Task != null) ReturnSuccessToC1(output);
+            Close();
+            return;
+        }
+
+        if (outcome.Cancelled)
+        {
+            if (_closeAfterRun) { Close(); return; }
+            RunText.Text = "";
+            Refresh();
+            return;
+        }
+
+        // 失敗
         if (_c1Task != null)
         {
-            // モック：合成結果はまだない。中間ファイルを残す設定なら、それを結果として返す。
-            var result = new C1TaskFile.Result { Status = C1TaskFile.StatusOk, Message = "モック：合成は未実装" };
-            try
-            {
-                if (DeleteCheck.IsChecked != true && _c1Task.DestinationFolder.Length > 0)
-                    result.Images.AddRange(C1TaskFile.CopyInputsForKeeping(_items.Select(i => i.FullPath), _c1Task.DestinationFolder));
-            }
-            catch (Exception ex)
-            {
-                result = new C1TaskFile.Result { Status = C1TaskFile.StatusError, Message = "中間ファイルを写せませんでした：" + ex.Message };
-            }
-            WriteC1Result(result);
+            WriteC1Result(new C1TaskFile.Result { Status = C1TaskFile.StatusError, Message = "OpenFocusBridge：" + outcome.Message });
         }
-        Close();
+        MessageBox.Show(this, outcome.Message, "OpenFocusBridge：合成できませんでした", MessageBoxButton.OK, MessageBoxImage.Error);
+        if (_c1Task != null || _closeAfterRun) { Close(); return; }
+        Refresh();
+    }
+
+    private sealed record RunOutcome(bool Success, bool Cancelled, string Message)
+    {
+        public static RunOutcome Ok() => new(true, false, "");
+        public static RunOutcome Cancel() => new(false, true, "");
+        public static RunOutcome Fail(string message) => new(false, false, message);
+    }
+
+    /// <summary>作業フォルダーにハードリンクを並べ、OpenFocusを実行し、出力を確かめる。作業フォルダーは必ず消す。</summary>
+    private async Task<RunOutcome> RunStackAsync(List<string> inputs, string output, StackMethod method, StackAlignment alignment,
+        CancellationToken cancel)
+    {
+        var nl = Environment.NewLine;
+        SetStage("作業フォルダーを準備しています");
+        WorkFolder work;
+        try
+        {
+            work = await Task.Run(() => WorkFolder.Create(inputs), CancellationToken.None);
+        }
+        catch (IOException ex)
+        {
+            return RunOutcome.Fail(ex.Message);
+        }
+
+        try
+        {
+            if (cancel.IsCancellationRequested) return RunOutcome.Cancel();
+            var args = StackOptions.CliArguments(work.Path, output, method, alignment);
+            CommandText.Text = StackOptions.CommandLineForDisplay(_settings.OpenFocusPath, args);
+            SetStage("OpenFocusを起動しています");
+            var progress = new Progress<OpenFocusRunner.Progress>(p => SetStage(p.Text));
+            var r = await OpenFocusRunner.RunAsync(_settings.OpenFocusPath, args, progress, cancel);
+
+            if (r.Cancelled)
+            {
+                DeletePartialOutput(output);
+                return RunOutcome.Cancel();
+            }
+            if (r.StartError != null)
+                return RunOutcome.Fail($"OpenFocusを起動できませんでした。{nl}{_settings.OpenFocusPath}{nl}{r.StartError}");
+
+            var ok = r.ExitCode == 0 && r.DoneOk != false && File.Exists(output) && new FileInfo(output).Length > 0;
+            if (ok) return RunOutcome.Ok();
+
+            DeletePartialOutput(output);
+            var why = r.ExitCode switch
+            {
+                0 => File.Exists(output) ? "出力ファイルが空でした。" : "出力ファイルが作られませんでした。",
+                2 => "OpenFocusが引数を受け付けませんでした（終了コード 2）。",
+                _ => $"OpenFocusが処理に失敗しました（終了コード {r.ExitCode}）。",
+            };
+            var tail = r.StdErrTail.Count > 0 ? nl + nl + "OpenFocusの出力（最後の部分）：" + nl + string.Join(nl, r.StdErrTail.TakeLast(8)) : "";
+            return RunOutcome.Fail(why + tail);
+        }
+        finally
+        {
+            await Task.Run(() => work.Delete());
+        }
+    }
+
+    private static void DeletePartialOutput(string output)
+    {
+        try { if (File.Exists(output)) File.Delete(output); } catch (Exception) { }
+    }
+
+    /// <summary>Capture Oneへ成功を返す：合成結果、チェックOFFなら続けて中間ファイルの写し。</summary>
+    private void ReturnSuccessToC1(string output)
+    {
+        var result = new C1TaskFile.Result { Status = C1TaskFile.StatusOk };
+        result.Images.Add(output);
+        try
+        {
+            if (DeleteCheck.IsChecked != true && _c1Task!.DestinationFolder.Length > 0)
+                result.Images.AddRange(C1TaskFile.CopyInputsForKeeping(_items.Select(i => i.FullPath), _c1Task.DestinationFolder));
+        }
+        catch (Exception ex)
+        {
+            // 合成結果は返す。写せなかったことだけ伝える。
+            MessageBox.Show(this, "合成結果はCapture Oneへ取り込みますが、中間ファイルを写せませんでした。" + Environment.NewLine + ex.Message,
+                "OpenFocusBridge", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        WriteC1Result(result);
+    }
+
+    private void SetRunning(bool running)
+    {
+        if (running)
+        {
+            _runCancel = new CancellationTokenSource();
+            _elapsed.Restart();
+            _elapsedTimer.Start();
+        }
+        else
+        {
+            _runCancel?.Dispose();
+            _runCancel = null;
+            _elapsed.Stop();
+            _elapsedTimer.Stop();
+        }
+        MethodCombo.IsEnabled = AlignCombo.IsEnabled = FormatCombo.IsEnabled = DeleteCheck.IsEnabled = !running;
+        StartButton.IsEnabled = false;
+        StartButton.Content = running ? "合成中..." : "OpenFocusで合成";
+        CancelButton.IsEnabled = true;
+        CancelButton.Content = running ? "合成を中止" : "キャンセル";
+        RunPanel.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
+        CommandText.Visibility = running ? Visibility.Collapsed : Visibility.Visible;
+        if (running) SetStage("準備しています");
+    }
+
+    private void SetStage(string text)
+    {
+        _stageText = text;
+        UpdateRunText();
+    }
+
+    private void UpdateRunText()
+    {
+        if (!IsRunning) return;
+        RunText.Text = $"{_stageText}（{_elapsed.Elapsed:m\\:ss}）";
     }
 
     /// <summary>プラグインへ結果を返す（1回だけ）。</summary>
@@ -177,10 +335,29 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnCancel(object sender, RoutedEventArgs e) => Close();
+    private void OnCancel(object sender, RoutedEventArgs e)
+    {
+        if (IsRunning)
+        {
+            CancelRun();
+            return;
+        }
+        Close();
+    }
+
+    private void CancelRun()
+    {
+        if (_runCancel is { IsCancellationRequested: false } cts)
+        {
+            SetStage("中止しています");
+            CancelButton.IsEnabled = false;
+            cts.Cancel();
+        }
+    }
 
     private void OnOpenFocusPath(object sender, RoutedEventArgs e)
     {
+        if (IsRunning) return;
         var dlg = new OpenFocusPathWindow(_settings.OpenFocusPath) { Owner = this };
         if (dlg.ShowDialog() != true) return;
         _settings.OpenFocusPath = dlg.SelectedPath;
@@ -189,11 +366,20 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// 終了時（合成・キャンセル・×のいずれでも）。チェックの状態を記録し、ONなら受け取った中間ファイルを削除する。
+    /// 終了時（合成後・キャンセル・×のいずれでも）。合成中なら止めてから閉じる。
+    /// チェックの状態を記録し、ONなら受け取った中間ファイルを削除する。
     /// Capture Oneから起動されたときは削除しない（入力はCapture Oneの一時フォルダーにある）。結果を返していなければキャンセルを返す。
     /// </summary>
     private void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
+        if (IsRunning)
+        {
+            e.Cancel = true;
+            _closeAfterRun = true;
+            CancelRun();
+            return;
+        }
+
         bool delete = DeleteCheck.IsChecked == true;
         _settings.DeleteIntermediates = delete;
         SaveSettings();
