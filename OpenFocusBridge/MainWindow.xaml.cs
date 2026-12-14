@@ -1,0 +1,134 @@
+using System.Collections.ObjectModel;
+using System.Windows;
+using System.Windows.Controls;
+using OpenFocusBridge.Core;
+
+namespace OpenFocusBridge;
+
+public partial class MainWindow : Window
+{
+    private readonly ObservableCollection<FileItem> _items = [];
+    private readonly Dictionary<string, FileItem> _byPath = new(StringComparer.OrdinalIgnoreCase);
+    private readonly SemaphoreSlim _probeGate = new(4);
+    private readonly AppSettings _settings = AppSettings.Load();
+    private bool _loadingOptions;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        var ver = typeof(MainWindow).Assembly.GetName().Version;
+        Title = $"OpenFocusBridge {ver?.ToString(3)}（モック：合成は未実装）";
+
+        FileList.ItemsSource = _items;
+
+        _loadingOptions = true;
+        MethodCombo.ItemsSource = StackOptions.Methods;
+        FormatCombo.ItemsSource = StackOptions.Formats;
+        MethodCombo.SelectedItem = StackOptions.MethodOrDefault(_settings.MethodId);
+        FormatCombo.SelectedItem = StackOptions.FormatOrDefault(_settings.FormatId);
+        _loadingOptions = false;
+
+        Refresh();
+    }
+
+    /// <summary>受け取ったファイルを一覧へ加える（起動時の引数・後から起動された分の両方）。UIスレッドで呼ぶ。</summary>
+    public void AddFiles(IReadOnlyList<string> paths)
+    {
+        var merged = InputFiles.Merge(_items.Select(i => i.FullPath), paths);
+        var added = new List<FileItem>();
+        _items.Clear();
+        foreach (var p in merged)
+        {
+            if (!_byPath.TryGetValue(p, out var item))
+            {
+                item = new FileItem(p);
+                _byPath[p] = item;
+                added.Add(item);
+            }
+            item.Index = _items.Count + 1;
+            _items.Add(item);
+        }
+        foreach (var item in added) _ = ProbeAsync(item);
+        Refresh();
+    }
+
+    private async Task ProbeAsync(FileItem item)
+    {
+        await _probeGate.WaitAsync();
+        try
+        {
+            var r = await Task.Run(() => ImageProbe.Probe(item.FullPath));
+            item.Probe = r;
+        }
+        finally { _probeGate.Release(); }
+        Refresh();
+    }
+
+    /// <summary>概要・警告・保存先・ボタンの状態を更新する。</summary>
+    private void Refresh()
+    {
+        int total = _items.Count;
+        int loading = _items.Count(i => i.Probe == null);
+        int bad = _items.Count(i => i.Probe != null && !i.IsOk);
+        var resolutions = _items.Where(i => i.IsOk).Select(i => i.Resolution).Distinct().ToList();
+
+        SummaryText.Text = loading > 0
+            ? $"受け取ったファイル：{total}枚（情報を読込中 {loading}枚）"
+            : $"受け取ったファイル：{total}枚" + (resolutions.Count == 1 ? $"　解像度 {resolutions[0]}" : "");
+
+        var warnings = new List<string>();
+        if (total < 2) warnings.Add("合成には2枚以上の画像が必要です");
+        if (bad > 0) warnings.Add($"読めないファイルが{bad}件あります");
+        if (resolutions.Count > 1) warnings.Add($"解像度が揃っていません（{string.Join(" / ", resolutions)}）");
+        WarningText.Text = string.Join("　", warnings);
+
+        var method = MethodCombo.SelectedItem as StackMethod ?? StackOptions.MethodOrDefault(null);
+        var format = FormatCombo.SelectedItem as OutputFormat ?? StackOptions.FormatOrDefault(null);
+        if (total > 0)
+        {
+            var output = StackOptions.ProposeOutputPath(_items[0].FullPath, format);
+            OutputText.Text = output;
+            CommandText.Text = "openfocus " + StackOptions.QuoteForDisplay(StackOptions.CliArguments("<一時フォルダー>", output, method));
+        }
+        else
+        {
+            OutputText.Text = "";
+            CommandText.Text = "";
+        }
+
+        StartButton.IsEnabled = loading == 0 && warnings.Count == 0;
+    }
+
+    private void OnOptionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingOptions || !IsInitialized) return;
+        Refresh();
+    }
+
+    private void OnStart(object sender, RoutedEventArgs e)
+    {
+        var method = (StackMethod)MethodCombo.SelectedItem;
+        var format = (OutputFormat)FormatCombo.SelectedItem;
+
+        // 前回の選択として記録する。
+        _settings.MethodId = method.Id;
+        _settings.FormatId = format.Id;
+        try { _settings.Save(); }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "設定を保存できませんでした。" + Environment.NewLine + ex.Message, "OpenFocusBridge",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+
+        // モック：合成（ハードリンク・CLI実行・保存）は次の段階で実装する。
+        MessageBox.Show(this,
+            "モックのため合成は行いません。実装後は次を実行します。" + Environment.NewLine + Environment.NewLine +
+            $"対象：{_items.Count}枚" + Environment.NewLine +
+            $"方式：{method.Label}" + Environment.NewLine +
+            $"保存先：{OutputText.Text}" + Environment.NewLine + Environment.NewLine +
+            CommandText.Text,
+            "OpenFocusBridge（モック）", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private void OnCancel(object sender, RoutedEventArgs e) => Close();
+}

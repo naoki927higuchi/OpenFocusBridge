@@ -1,0 +1,11 @@
+bin/
+obj/
+*.user
+.vs/
+*.zip
+.env
+
+# 公開用ZIPだけは管理する
+!Distribution/*.zip
+# 公開用の梱包作業場所
+packaging/

@@ -1,0 +1,3 @@
+*.zip binary
+*.ico binary
+*.sha256 text eol=lf
