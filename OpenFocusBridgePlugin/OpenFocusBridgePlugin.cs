@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Windows.Media.Imaging;
 using PhaseOne.Plugin;
 
 namespace OpenFocusBridgePlugin
@@ -18,7 +19,33 @@ namespace OpenFocusBridgePlugin
         private const string StackActionId = "OpenFocusBridge.Stack";
 
         private static PluginAction StackAction() => new PluginAction(
-            PluginText.T(PluginText.IsEnglish(), "OpenFocusで深度合成（OpenFocusBridge）", "Focus stack with OpenFocus (OpenFocusBridge)"), StackActionId);
+            PluginText.T(PluginText.IsEnglish(), "OpenFocusで深度合成（OpenFocusBridge）", "Focus stack with OpenFocus (OpenFocusBridge)"), StackActionId)
+        {
+            Image = MenuIcon.Value,
+        };
+
+        /// <summary>メニューのアイコン：プラグインと同じフォルダーの icon.png。読めなければ null（アイコンなし）。</summary>
+        private static readonly Lazy<BitmapSource> MenuIcon = new Lazy<BitmapSource>(() =>
+        {
+            try
+            {
+                var path = Path.Combine(Path.GetDirectoryName(typeof(OpenFocusBridgePlugin).Assembly.Location) ?? "", "icon.png");
+                if (!File.Exists(path)) return null;
+                var image = new BitmapImage();
+                image.BeginInit();
+                image.CacheOption = BitmapCacheOption.OnLoad;   // ファイルを開いたままにしない
+                image.DecodePixelWidth = 32;
+                image.UriSource = new Uri(path);
+                image.EndInit();
+                image.Freeze();                                 // ほかのスレッドからも使えるように
+                return image;
+            }
+            catch (Exception ex)
+            {
+                Console.Out.WriteLine("Menu icon: " + ex.Message);
+                return null;
+            }
+        });
 
         #region IEditingPlugin
 
