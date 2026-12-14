@@ -18,6 +18,16 @@ public sealed class AppSettings
     /// <summary>OpenFocus.exe の場所。</summary>
     public string OpenFocusPath { get; set; } = DefaultOpenFocusPath;
 
+    /// <summary>画面の位置と大きさ（通常の状態のもの）。未記録なら null。</summary>
+    public double? WindowLeft { get; set; }
+    public double? WindowTop { get; set; }
+    public double? WindowWidth { get; set; }
+    public double? WindowHeight { get; set; }
+    public bool WindowMaximized { get; set; }
+
+    /// <summary>一覧の列幅（左の列から順）。未記録なら null。</summary>
+    public List<double>? ColumnWidths { get; set; }
+
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
     public static string DefaultPath =>
@@ -54,5 +64,9 @@ public sealed class AppSettings
         FormatId = StackOptions.FormatOrDefault(FormatId).Id;
         AlignmentId = StackOptions.AlignmentOrDefault(AlignmentId).Id;
         if (string.IsNullOrWhiteSpace(OpenFocusPath)) OpenFocusPath = DefaultOpenFocusPath;
+        static bool Bad(double? v) => v is { } d && (double.IsNaN(d) || double.IsInfinity(d));
+        if (Bad(WindowLeft) || Bad(WindowTop) || Bad(WindowWidth) || Bad(WindowHeight) || WindowWidth <= 0 || WindowHeight <= 0)
+            WindowLeft = WindowTop = WindowWidth = WindowHeight = null;
+        if (ColumnWidths != null && ColumnWidths.Any(w => double.IsNaN(w) || double.IsInfinity(w) || w < 0 || w > 5000)) ColumnWidths = null;
     }
 }

@@ -59,13 +59,53 @@ public static class StackOptions
         Func<string, bool>? exists = null)
     {
         exists ??= File.Exists;
-        var stem = Path.GetFileNameWithoutExtension(firstInput) + "-" + Path.GetFileNameWithoutExtension(lastInput)
-                   + "_stack-" + now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture);
+        var stem = DefaultStem(firstInput, lastInput, now);
         var path = Path.Combine(folder, stem + format.Extension);
         for (int n = 2; exists(path); n++)
             path = Path.Combine(folder, $"{stem} ({n}){format.Extension}");
         return path;
     }
+
+    /// <summary>既定のファイル名（拡張子なし）：「先頭のファイル名-末尾のファイル名_stack-年月日-時分秒」。</summary>
+    public static string DefaultStem(string firstInput, string lastInput, DateTime now) =>
+        Path.GetFileNameWithoutExtension(firstInput) + "-" + Path.GetFileNameWithoutExtension(lastInput)
+        + "_stack-" + now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>OpenFocusが出力できる画像の拡張子（入力されたらその形式で保存する）。</summary>
+    public static readonly IReadOnlyList<string> OutputImageExtensions = [".tif", ".tiff", ".png", ".jpg", ".jpeg", ".bmp", ".webp"];
+
+    public static bool HasOutputImageExtension(string name) =>
+        OutputImageExtensions.Contains(Path.GetExtension(name), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// 入力されたファイル名を保存するファイル名にする（設計.md §3「保存先」）。
+    /// 画像の拡張子があればそのまま（OpenFocusはその形式で保存する）、なければ保存形式の拡張子を付ける。
+    /// 使えない名前なら null と理由を返す。
+    /// </summary>
+    public static string? ResolveFileName(string? typed, OutputFormat format, out string? error)
+    {
+        error = null;
+        var name = (typed ?? "").Trim().TrimEnd('.', ' ');
+        if (name.Length == 0) { error = "ファイル名を入力してください"; return null; }
+        if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name.Contains('/') || name.Contains('\\'))
+        {
+            error = "ファイル名に使えない文字があります（\\ / : * ? \" < > |）";
+            return null;
+        }
+        if (!HasOutputImageExtension(name)) name += format.Extension;
+        var stem = Path.GetFileNameWithoutExtension(name).TrimEnd('.', ' ').ToUpperInvariant();
+        if (stem.Length == 0) { error = "ファイル名を入力してください"; return null; }
+        if (stem is "CON" or "PRN" or "AUX" or "NUL" || (stem.Length == 4 && (stem.StartsWith("COM") || stem.StartsWith("LPT")) && char.IsDigit(stem[3])))
+        {
+            error = "Windowsで使えないファイル名です";
+            return null;
+        }
+        return name;
+    }
+
+    /// <summary>保存形式を切り替えたとき：画像の拡張子が付いていれば新しい形式の拡張子に置き換える。</summary>
+    public static string ReplaceImageExtension(string name, OutputFormat format) =>
+        HasOutputImageExtension(name.Trim()) ? Path.ChangeExtension(name.Trim(), format.Extension) : name;
 
     /// <summary>OpenFocus CLIの引数（表示・実行用）。入力は作業フォルダー（ハードリンクを名前順に並べたもの）。</summary>
     public static IReadOnlyList<string> CliArguments(string inputFolder, string outputPath, StackMethod method, StackAlignment alignment) =>

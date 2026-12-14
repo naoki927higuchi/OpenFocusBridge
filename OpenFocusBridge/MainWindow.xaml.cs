@@ -49,6 +49,7 @@ public partial class MainWindow : Window
         _loadingOptions = false;
 
         _elapsedTimer.Tick += (_, _) => UpdateRunText();
+        RestorePlacement();
         Refresh();
     }
 
@@ -100,6 +101,36 @@ public partial class MainWindow : Window
     private string ProposeOutput(DateTime now) =>
         StackOptions.ProposeOutputPath(OutputFolder, _items[0].FullPath, _items[^1].FullPath, SelectedFormat, now);
 
+    // ファイル名の入力。入力されていなければ既定の名前を表示し、合成のときに作り直す。
+    private bool _nameEdited;
+    private bool _settingName;
+
+    private void SetNameText(string text)
+    {
+        _settingName = true;
+        try { NameBox.Text = text; }
+        finally { _settingName = false; }
+    }
+
+    private void OnNameChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_settingName || !IsInitialized) return;
+        _nameEdited = true;
+        Refresh();
+    }
+
+    /// <summary>保存するパス。入力された名前に問題があれば null と理由。</summary>
+    private string? CurrentOutputPath(DateTime now, out string? error)
+    {
+        error = null;
+        if (!_nameEdited) return ProposeOutput(now);
+        var name = StackOptions.ResolveFileName(NameBox.Text, SelectedFormat, out error);
+        if (name == null) return null;
+        var path = Path.Combine(OutputFolder, name);
+        if (File.Exists(path) || Directory.Exists(path)) { error = "同じ名前のファイルが保存先にあります"; return null; }
+        return path;
+    }
+
     /// <summary>概要・警告・保存先・ボタンの状態を更新する。</summary>
     private void Refresh()
     {
@@ -118,20 +149,26 @@ public partial class MainWindow : Window
         if (bad > 0) warnings.Add($"読めないファイルが{bad}件あります");
         if (resolutions.Count > 1) warnings.Add($"解像度が揃っていません（{string.Join(" / ", resolutions)}）");
         if (!File.Exists(_settings.OpenFocusPath)) warnings.Add("OpenFocusが見つかりません（［設定］→［OpenFocusの場所］）");
-        WarningText.Text = string.Join("　", warnings);
 
         if (total > 0)
         {
-            var output = ProposeOutput(DateTime.Now);
-            OutputText.Text = output;
-            CommandText.Text = StackOptions.CommandLineForDisplay(_settings.OpenFocusPath,
+            FolderText.Text = OutputFolder;
+            if (!_nameEdited) SetNameText(Path.GetFileName(ProposeOutput(DateTime.Now)));
+            var output = CurrentOutputPath(DateTime.Now, out var nameError);
+            if (nameError != null) warnings.Add(nameError);
+            NameBox.ToolTip = output != null && _nameEdited && !NameBox.Text.Trim().Equals(Path.GetFileName(output), StringComparison.OrdinalIgnoreCase)
+                ? $"保存するファイル名：{Path.GetFileName(output)}"
+                : "保存するファイル名。拡張子を省くと保存形式の拡張子を付けます。.jpg などの画像の拡張子を入力すると、その形式で保存します。";
+            CommandText.Text = output == null ? "" : StackOptions.CommandLineForDisplay(_settings.OpenFocusPath,
                 StackOptions.CliArguments("<作業フォルダー>", output, SelectedMethod, SelectedAlignment));
         }
         else
         {
-            OutputText.Text = "";
+            FolderText.Text = "";
+            SetNameText("");
             CommandText.Text = "";
         }
+        WarningText.Text = string.Join("　", warnings);
 
         StartButton.IsEnabled = loading == 0 && warnings.Count == 0;
     }
@@ -139,6 +176,8 @@ public partial class MainWindow : Window
     private void OnOptionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_loadingOptions || !IsInitialized) return;
+        // 入力したファイル名の拡張子が画像の拡張子なら、新しい保存形式の拡張子に置き換える。
+        if (sender == FormatCombo && _nameEdited) SetNameText(StackOptions.ReplaceImageExtension(NameBox.Text, SelectedFormat));
         Refresh();
     }
 
@@ -156,8 +195,14 @@ public partial class MainWindow : Window
         SaveSettings();
 
         var inputs = _items.Select(i => i.FullPath).ToList();
-        var output = ProposeOutput(DateTime.Now);
-        OutputText.Text = output;
+        var output = CurrentOutputPath(DateTime.Now, out var nameError);
+        if (output == null)
+        {
+            MessageBox.Show(this, nameError, "OpenFocusBridge", MessageBoxButton.OK, MessageBoxImage.Warning);
+            Refresh();
+            return;
+        }
+        if (!_nameEdited) SetNameText(Path.GetFileName(output));
 
         SetRunning(true);
         RunOutcome outcome;
@@ -298,6 +343,7 @@ public partial class MainWindow : Window
             _elapsedTimer.Stop();
         }
         MethodCombo.IsEnabled = AlignCombo.IsEnabled = FormatCombo.IsEnabled = DeleteCheck.IsEnabled = !running;
+        NameBox.IsReadOnly = running;
         StartButton.IsEnabled = false;
         StartButton.Content = running ? "合成中..." : "OpenFocusで合成";
         CancelButton.IsEnabled = true;
@@ -380,6 +426,7 @@ public partial class MainWindow : Window
             return;
         }
 
+        SavePlacement();
         bool delete = DeleteCheck.IsChecked == true;
         _settings.DeleteIntermediates = delete;
         SaveSettings();
@@ -399,6 +446,47 @@ public partial class MainWindow : Window
             MessageBox.Show(this, $"中間ファイルを{result.Deleted.Count}件削除しましたが、{result.Failed.Count}件は削除できませんでした。" + nl + nl + list,
                 "OpenFocusBridge", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
+    }
+
+    /// <summary>記録した画面の位置・大きさと一覧の列幅を戻す。位置が今の画面の外なら中央に出す。</summary>
+    private void RestorePlacement()
+    {
+        var s = _settings;
+        if (s.WindowWidth is { } w && s.WindowHeight is { } h)
+        {
+            Width = Math.Max(w, MinWidth);
+            Height = Math.Max(h, MinHeight);
+            if (s.WindowLeft is { } l && s.WindowTop is { } t)
+            {
+                // 少なくともタイトルバーの一部が仮想画面の中にあるときだけ位置を戻す。
+                double vl = SystemParameters.VirtualScreenLeft, vt = SystemParameters.VirtualScreenTop;
+                double vr = vl + SystemParameters.VirtualScreenWidth, vb = vt + SystemParameters.VirtualScreenHeight;
+                if (l + 100 <= vr && l + Width - 100 >= vl && t >= vt && t + 30 <= vb)
+                {
+                    WindowStartupLocation = WindowStartupLocation.Manual;
+                    Left = l;
+                    Top = t;
+                }
+            }
+        }
+        if (s.WindowMaximized) Loaded += (_, _) => WindowState = WindowState.Maximized;
+        if (s.ColumnWidths is { } cols)
+            for (int i = 0; i < Math.Min(cols.Count, FileGridView.Columns.Count); i++)
+                if (cols[i] >= 8) FileGridView.Columns[i].Width = cols[i];
+    }
+
+    private void SavePlacement()
+    {
+        var b = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
+        if (!b.IsEmpty && b.Width > 0 && b.Height > 0)
+        {
+            _settings.WindowLeft = b.Left;
+            _settings.WindowTop = b.Top;
+            _settings.WindowWidth = b.Width;
+            _settings.WindowHeight = b.Height;
+        }
+        _settings.WindowMaximized = WindowState == WindowState.Maximized;
+        _settings.ColumnWidths = FileGridView.Columns.Select(c => Math.Round(double.IsNaN(c.Width) ? c.ActualWidth : c.Width, 1)).ToList();
     }
 
     private void SaveSettings()

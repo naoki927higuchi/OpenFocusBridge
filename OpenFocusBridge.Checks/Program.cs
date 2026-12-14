@@ -51,6 +51,19 @@ try
     Check(StackOptions.MethodOrDefault("Z").Id == "A" && StackOptions.FormatOrDefault(null).Id == "TIFF" && StackOptions.AlignmentOrDefault("x").Id == "ecc",
         "未知の値は既定（A・TIFF・ECC）");
     Check(StackOptions.Alignments.Select(a => a.CliValue).SequenceEqual(["none", "ecc", "homography", "both", "openfocus"]), "位置合わせはOpenFocusの -a の選択肢");
+    string? fnErr;
+    Check(StackOptions.ResolveFileName("合成 結果", tiff, out fnErr) == "合成 結果.tif" && fnErr == null, "拡張子のない名前には保存形式の拡張子を付ける");
+    Check(StackOptions.ResolveFileName(" a.v2 ", tiff, out _) == "a.v2.tif", "画像以外の拡張子は名前の一部として扱い、保存形式の拡張子を付ける");
+    Check(StackOptions.ResolveFileName("abc.JPG", tiff, out _) == "abc.JPG" && StackOptions.ResolveFileName("x.tiff", StackOptions.FormatOrDefault("PNG"), out _) == "x.tiff",
+        "画像の拡張子を入力したらそのまま（その形式で保存）");
+    Check(StackOptions.ResolveFileName("abc.", tiff, out _) == "abc.tif", "末尾のピリオドは取り除く");
+    Check(StackOptions.ResolveFileName("a/b", tiff, out fnErr) == null && fnErr!.Contains("使えない文字")
+          && StackOptions.ResolveFileName("a:b", tiff, out _) == null && StackOptions.ResolveFileName("  ", tiff, out _) == null
+          && StackOptions.ResolveFileName("con.tif", tiff, out _) == null && StackOptions.ResolveFileName("COM1", tiff, out _) == null,
+        "使えない名前（記号・空・予約名）は拒否");
+    Check(StackOptions.ReplaceImageExtension("abc.tif", StackOptions.FormatOrDefault("PNG")) == "abc.png"
+          && StackOptions.ReplaceImageExtension("abc", StackOptions.FormatOrDefault("PNG")) == "abc"
+          && StackOptions.ReplaceImageExtension("a.v2", StackOptions.FormatOrDefault("PNG")) == "a.v2", "保存形式の切り替えで画像の拡張子だけを置き換える");
 
     // --- AppSettings ---
     var sp = Path.Combine(work, "settings.json");
@@ -60,6 +73,13 @@ try
     File.WriteAllText(sp, "{\"MethodId\":\"X\",\"FormatId\":\"GIF\",\"AlignmentId\":\"zzz\"}");
     loaded = AppSettings.Load(sp);
     Check(loaded.MethodId == "A" && loaded.FormatId == "TIFF" && loaded.AlignmentId == "ecc", "不正な設定値は既定へ戻す");
+    new AppSettings { WindowLeft = -1200, WindowTop = 50, WindowWidth = 900, WindowHeight = 500, WindowMaximized = true, ColumnWidths = [44, 300.5, 100] }.Save(sp);
+    loaded = AppSettings.Load(sp);
+    Check(loaded.WindowLeft == -1200 && loaded.WindowTop == 50 && loaded.WindowWidth == 900 && loaded.WindowHeight == 500 && loaded.WindowMaximized
+          && loaded.ColumnWidths!.SequenceEqual([44, 300.5, 100]), "画面の位置・大きさ・最大化と列幅を保存・読込");
+    File.WriteAllText(sp, "{\"WindowWidth\":-5,\"WindowHeight\":300,\"ColumnWidths\":[10,-1]}");
+    loaded = AppSettings.Load(sp);
+    Check(loaded.WindowWidth == null && loaded.ColumnWidths == null, "不正な位置・列幅は捨てる");
     File.WriteAllText(sp, "{\"MethodId\":\"B\"}");
     Check(AppSettings.Load(sp).AlignmentId == "ecc", "位置合わせの記録がない古い設定はECC");
 

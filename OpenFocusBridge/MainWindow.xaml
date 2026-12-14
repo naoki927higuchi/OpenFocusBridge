@@ -36,7 +36,7 @@
                 </Style>
             </ListView.ItemContainerStyle>
             <ListView.View>
-                <GridView>
+                <GridView x:Name="FileGridView">
                     <GridViewColumn Header="#" Width="44">
                         <GridViewColumn.CellTemplate>
                             <DataTemplate><TextBlock Text="{Binding Index}" HorizontalAlignment="Right"/></DataTemplate>
@@ -86,8 +86,13 @@
                       ToolTip="ONにすると、合成でもキャンセルでも、終了時に受け取った画像ファイル（Capture Oneが書き出した中間ファイル）を削除します。ごみ箱には移しません。"/>
 
             <TextBlock Grid.Row="1" Grid.Column="0" Text="保存先：" VerticalAlignment="Center" Margin="0,8,6,0"/>
-            <TextBox Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="8" x:Name="OutputText" IsReadOnly="True"
-                     Margin="0,8,0,0" Background="#F4F4F4" BorderThickness="0" Padding="4,3"/>
+            <DockPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="8" Margin="0,8,0,0">
+                <TextBlock DockPanel.Dock="Left" x:Name="FolderText" VerticalAlignment="Center" Foreground="#444"
+                           TextTrimming="CharacterEllipsis" MaxWidth="520" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                <TextBlock DockPanel.Dock="Left" Text="\" VerticalAlignment="Center" Foreground="#444" Margin="1,0,3,0"/>
+                <TextBox x:Name="NameBox" Padding="3,2" TextChanged="OnNameChanged"
+                         ToolTip="保存するファイル名。拡張子を省くと保存形式の拡張子を付けます。.jpg などの画像の拡張子を入力すると、その形式で保存します。"/>
+            </DockPanel>
         </Grid>
 
         <!-- 起動・キャンセル -->
