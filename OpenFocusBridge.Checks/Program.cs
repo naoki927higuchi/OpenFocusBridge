@@ -84,6 +84,36 @@ try
     Check(File.Exists(keep), "受け取っていないファイルは削除しない");
     Check(dr.Failed.Count == 1 && dr.Failed[0].Path == locked && File.Exists(locked), "使用中で削除できないファイルは失敗として返す");
 
+    // --- C1TaskFile（Capture Oneプラグインとの受け渡し） ---
+    var c1 = Path.Combine(work, "c1");
+    Directory.CreateDirectory(c1);
+    var task = new C1TaskFile.Task { DestinationFolder = @"D:\結果 フォルダー", ResultPath = Path.Combine(c1, "r.result"), DocumentType = "PluginTaskDocumentTypeCatalog" };
+    task.Files.AddRange([@"C:\T\a=1.tif", @"C:\T\日本語 b.tif"]);
+    C1TaskFile.WriteTask(Path.Combine(c1, "t.task"), task);
+    var task2 = C1TaskFile.ReadTask(Path.Combine(c1, "t.task"));
+    Check(task2.DestinationFolder == task.DestinationFolder && task2.ResultPath == task.ResultPath && task2.Files.SequenceEqual(task.Files),
+        "タスクファイルの往復（日本語・空白・=を含むパス）");
+    // プラグイン側（net472）の書式と同じ文字列を読めること
+    File.WriteAllText(Path.Combine(c1, "p.task"), "version=1\ndest=C:\\D\nresult=C:\\R.result\ndoctype=\nfile=C:\\x.tif\nfile=C:\\y.tif\n", new System.Text.UTF8Encoding(false));
+    var fromPlugin = C1TaskFile.ReadTask(Path.Combine(c1, "p.task"));
+    Check(fromPlugin.Files.Count == 2 && fromPlugin.DestinationFolder == @"C:\D", "プラグインが書いた形式のタスクを読める");
+    var res = new C1TaskFile.Result { Status = C1TaskFile.StatusError, Message = "行1\r\n行2" };
+    res.Images.Add(@"C:\o\out.tif");
+    C1TaskFile.WriteResult(task.ResultPath, res);
+    var res2 = C1TaskFile.ReadResult(task.ResultPath);
+    Check(res2.Status == "error" && res2.Message == "行1  行2" && res2.Images.SequenceEqual([@"C:\o\out.tif"]), "結果ファイルの往復（メッセージの改行は1行にする）");
+    bool threw = false;
+    File.WriteAllText(Path.Combine(c1, "bad.task"), "version=1\nfile=C:\\x.tif\n");
+    try { C1TaskFile.ReadTask(Path.Combine(c1, "bad.task")); } catch (InvalidDataException) { threw = true; }
+    Check(threw, "result のないタスクは読み込みエラー");
+    var keepSrc = Path.Combine(c1, "src"); var keepDst = Path.Combine(c1, "dst");
+    Directory.CreateDirectory(keepSrc); Directory.CreateDirectory(keepDst);
+    File.WriteAllText(Path.Combine(keepSrc, "v1.tif"), "1"); File.WriteAllText(Path.Combine(keepSrc, "v2.tif"), "2");
+    File.WriteAllText(Path.Combine(keepDst, "v1.tif"), "old");
+    var kept = C1TaskFile.CopyInputsForKeeping([Path.Combine(keepSrc, "v1.tif"), Path.Combine(keepSrc, "v2.tif"), Path.Combine(keepSrc, "none.tif")], keepDst);
+    Check(kept.Select(Path.GetFileName).SequenceEqual(["v1 (2).tif", "v2.tif"]) && File.ReadAllText(Path.Combine(keepDst, "v1.tif")) == "old",
+        "中間ファイルを残すときは結果フォルダーへ写す（既存は上書きしない）");
+
     // --- SingleInstance ---
     var name = "OpenFocusBridge.Checks-" + Guid.NewGuid().ToString("N");
     using (var primary = new SingleInstance(name))

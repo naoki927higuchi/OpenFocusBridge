@@ -16,23 +16,6 @@
     <SatelliteResourceLanguages>ja</SatelliteResourceLanguages>
   </PropertyGroup>
 
-  <!--
-    OSの「プログラムから開く」に登録するため、版数を含まない固定の場所 bin/Release/ にも同じバイナリを置く（AGENTS.md）。
-    Releaseビルドのたびに bin/Release/ を空にしてから bin/Release-<Version>/ の中身を写す。起動中だと失敗する。
-  -->
-  <PropertyGroup>
-    <FixedReleaseDir>$(MSBuildThisFileDirectory)../bin/Release/</FixedReleaseDir>
-  </PropertyGroup>
-  <Target Name="CopyToFixedRelease" AfterTargets="Build" Condition="'$(Configuration)' == 'Release'">
-    <ItemGroup>
-      <_FixedReleaseFiles Include="$(OutDir)**\*" />
-    </ItemGroup>
-    <RemoveDir Directories="$(FixedReleaseDir)" />
-    <Copy SourceFiles="@(_FixedReleaseFiles)"
-          DestinationFiles="@(_FixedReleaseFiles->'$(FixedReleaseDir)%(RecursiveDir)%(Filename)%(Extension)')" />
-    <Message Importance="high" Text="$(MSBuildProjectName) -> $([System.IO.Path]::GetFullPath('$(FixedReleaseDir)'))（固定の配置先へ複製）" />
-  </Target>
-
   <ItemGroup>
     <ProjectReference Include="..\OpenFocusBridge.Core\OpenFocusBridge.Core.csproj" />
   </ItemGroup>

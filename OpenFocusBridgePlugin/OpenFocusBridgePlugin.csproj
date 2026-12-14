@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Capture One プラグイン（.NET Framework 4.7.2 / x64）。Capture One のプラグインホストが読み込む。
+    アセンブリ名・名前空間・入口クラス・manifest.xml の entryPoint を同じ名前にそろえる（SDKのデモ・Heliconと同じ）。
+    PhaseOne.Plugin.dll は Capture One 同梱のものを参照するだけで、出力に含めない（SDKの指定）。
+  -->
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>OpenFocusBridgePlugin</AssemblyName>
+    <RootNamespace>OpenFocusBridgePlugin</RootNamespace>
+    <Version>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../VERSION.txt').Trim())</Version>
+    <OutputPath>../bin/$(Configuration)-$(Version)/CaptureOnePlugin/</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <!-- Capture One 同梱の PhaseOne.Plugin.dll。別の場所にある場合は /p:PhaseOnePluginDll=... で指定する。 -->
+    <PhaseOnePluginDll Condition="'$(PhaseOnePluginDll)' == ''">C:\Program Files\Capture One\Capture One\PluginHost\PhaseOne.Plugin.dll</PhaseOnePluginDll>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="PhaseOne.Plugin">
+      <HintPath>$(PhaseOnePluginDll)</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="PresentationCore" />
+    <Reference Include="WindowsBase" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="manifest.xml" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- manifest.xml の version を VERSION.txt に合わせて出力する。 -->
+  <Target Name="StampManifestVersion" AfterTargets="CopyFilesToOutputDirectory">
+    <XmlPoke XmlInputPath="$(OutDir)manifest.xml" Query="/settings/version" Value="$(Version)" />
+  </Target>
+
+</Project>

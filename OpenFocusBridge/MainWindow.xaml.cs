@@ -13,11 +13,19 @@ public partial class MainWindow : Window
     private readonly AppSettings _settings = AppSettings.Load();
     private bool _loadingOptions;
 
-    public MainWindow()
+    /// <summary>Capture Oneプラグインから起動されたときのタスク。null なら「プログラムから開く」経由。</summary>
+    private readonly C1TaskFile.Task? _c1Task;
+    private bool _c1ResultWritten;
+
+    public MainWindow(C1TaskFile.Task? c1Task = null)
     {
+        _c1Task = c1Task;
         InitializeComponent();
         var ver = typeof(MainWindow).Assembly.GetName().Version;
-        Title = $"OpenFocusBridge {ver?.ToString(3)}（モック：合成は未実装）";
+        Title = $"OpenFocusBridge {ver?.ToString(3)}" + (c1Task != null ? "（Capture Oneから）" : "") + "（モック：合成は未実装）";
+        if (c1Task != null)
+            DeleteCheck.ToolTip = "OFFにすると、Capture Oneが書き出した中間ファイルも結果と一緒にCapture Oneへ取り込みます（Keep processed variants に相当）。"
+                + "ONならCapture Oneの一時フォルダーに残したままにします。";
 
         FileList.ItemsSource = _items;
 
@@ -88,7 +96,11 @@ public partial class MainWindow : Window
         var format = FormatCombo.SelectedItem as OutputFormat ?? StackOptions.FormatOrDefault(null);
         if (total > 0)
         {
-            var output = StackOptions.ProposeOutputPath(_items[0].FullPath, format);
+            // Capture Oneから起動されたときは、Capture Oneが指定した結果フォルダーに保存する。
+            var basis = _c1Task is { DestinationFolder.Length: > 0 }
+                ? Path.Combine(_c1Task.DestinationFolder, _items[0].FileName)
+                : _items[0].FullPath;
+            var output = StackOptions.ProposeOutputPath(basis, format);
             OutputText.Text = output;
             CommandText.Text = StackOptions.CommandLineForDisplay(_settings.OpenFocusPath,
                 StackOptions.CliArguments("<一時フォルダー>", output, method));
@@ -126,9 +138,43 @@ public partial class MainWindow : Window
             $"方式：{method.Label}" + nl +
             $"保存先：{OutputText.Text}" + nl + nl +
             CommandText.Text + nl + nl +
-            (DeleteCheck.IsChecked == true ? "OKで終了し、受け取った中間ファイルを削除します。" : "OKで終了します（中間ファイルは残します）。"),
+            (_c1Task != null
+                ? (DeleteCheck.IsChecked == true ? "OKで終了します（中間ファイルはCapture Oneへ取り込みません）。" : "OKで終了し、中間ファイルを結果フォルダーへ写してCapture Oneへ取り込ませます。")
+                : (DeleteCheck.IsChecked == true ? "OKで終了し、受け取った中間ファイルを削除します。" : "OKで終了します（中間ファイルは残します）。")),
             "OpenFocusBridge（モック）", MessageBoxButton.OK, MessageBoxImage.Information);
+
+        if (_c1Task != null)
+        {
+            // モック：合成結果はまだない。中間ファイルを残す設定なら、それを結果として返す。
+            var result = new C1TaskFile.Result { Status = C1TaskFile.StatusOk, Message = "モック：合成は未実装" };
+            try
+            {
+                if (DeleteCheck.IsChecked != true && _c1Task.DestinationFolder.Length > 0)
+                    result.Images.AddRange(C1TaskFile.CopyInputsForKeeping(_items.Select(i => i.FullPath), _c1Task.DestinationFolder));
+            }
+            catch (Exception ex)
+            {
+                result = new C1TaskFile.Result { Status = C1TaskFile.StatusError, Message = "中間ファイルを写せませんでした：" + ex.Message };
+            }
+            WriteC1Result(result);
+        }
         Close();
+    }
+
+    /// <summary>プラグインへ結果を返す（1回だけ）。</summary>
+    private void WriteC1Result(C1TaskFile.Result result)
+    {
+        if (_c1Task == null || _c1ResultWritten) return;
+        try
+        {
+            C1TaskFile.WriteResult(_c1Task.ResultPath, result);
+            _c1ResultWritten = true;
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Capture Oneへ結果を返せませんでした。" + Environment.NewLine + ex.Message, "OpenFocusBridge",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     private void OnCancel(object sender, RoutedEventArgs e) => Close();
@@ -144,12 +190,18 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// 終了時（合成・キャンセル・×のいずれでも）。チェックの状態を記録し、ONなら受け取った中間ファイルを削除する。
+    /// Capture Oneから起動されたときは削除しない（入力はCapture Oneの一時フォルダーにある）。結果を返していなければキャンセルを返す。
     /// </summary>
     private void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
         bool delete = DeleteCheck.IsChecked == true;
         _settings.DeleteIntermediates = delete;
         SaveSettings();
+        if (_c1Task != null)
+        {
+            WriteC1Result(new C1TaskFile.Result { Status = C1TaskFile.StatusCancelled });
+            return;
+        }
         if (!delete) return;
 
         var result = IntermediateFiles.Delete(_items.Select(i => i.FullPath));

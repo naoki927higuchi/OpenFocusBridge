@@ -11,6 +11,31 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+
+        // Capture Oneプラグインから「--c1-task <タスクファイル>」で起動された場合。
+        // 1回の呼び出しで全ファイルを受け取るので、単一インスタンスの集約は使わない。
+        if (e.Args.Length >= 2 && e.Args[0] == C1TaskFile.ArgName)
+        {
+            C1TaskFile.Task task;
+            try { task = C1TaskFile.ReadTask(e.Args[1]); }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Capture Oneからのタスクを読めませんでした。" + Environment.NewLine + ex.Message,
+                    "OpenFocusBridge", MessageBoxButton.OK, MessageBoxImage.Error);
+                Shutdown(2);
+                return;
+            }
+            var c1Win = new MainWindow(task);
+            MainWindow = c1Win;
+            c1Win.AddFiles(task.Files);
+            c1Win.Show();
+            // プラグインホストから起動されると背面に出ることがあるため、一度だけ最前面にして前に出す。
+            c1Win.Topmost = true;
+            c1Win.Activate();
+            c1Win.Topmost = false;
+            return;
+        }
+
         var paths = InputFiles.ToFullPaths(e.Args, Environment.CurrentDirectory);
 
         _instance = new SingleInstance();

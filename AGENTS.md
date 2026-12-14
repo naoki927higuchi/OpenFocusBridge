@@ -12,13 +12,13 @@
 | 項目 | 内容 |
 |---|---|
 | 対象プラットフォーム | Windows |
-| 製品プロジェクト | `OpenFocusBridge/OpenFocusBridge.csproj`（.NET 10 / WPF、EXE名 `OpenFocusBridge.exe`）。ロジックは `OpenFocusBridge.Core`、検証は `OpenFocusBridge.Checks`（コンソール） |
+| 製品プロジェクト | `OpenFocusBridge/OpenFocusBridge.csproj`（.NET 10 / WPF、EXE名 `OpenFocusBridge.exe`）。ロジックは `OpenFocusBridge.Core`、検証は `OpenFocusBridge.Checks`（コンソール）。Capture Oneプラグインは `OpenFocusBridgePlugin/OpenFocusBridgePlugin.csproj`（.NET Framework 4.7.2 / x64 のDLL。Capture One同梱の `PhaseOne.Plugin.dll` を参照し、同梱しない） |
 | バージョン設定元 | `VERSION.txt`（3桁） |
-| Windowsリリース出力 | `bin/Release-<Version>/`。加えて固定の配置先 `bin/Release/`（下記「固定の配置先」） |
-| 検証方法 | `dotnet run --project OpenFocusBridge.Checks -c Release`（UIを使わない検証）。画面での確認は設計書 §6 |
+| Windowsリリース出力 | `bin/Release-<Version>/`（ブリッジ一式）と `bin/Release-<Version>/CaptureOnePlugin/`（プラグイン）。配置先と同じ構成 |
+| 検証方法 | `dotnet run --project OpenFocusBridge.Checks -c Release`（UIを使わない検証）。画面での確認は設計書 §6。Capture One上での確認はユーザーが `C:\usr\OpenFocusBridge` の配置で行う |
 | 公開先 | `Distribution/`（公開はユーザーの指示があるときのみ） |
-| 正式配置先 | 未定（指示があるときのみ。共通規約では `C:\usr\OpenFocusBridge\`）。ユーザーデータは `%LOCALAPPDATA%\OpenFocusBridge\` |
-| 「プログラムから開く」への登録 | 未定（段階3以降で決める。登録はインストールを伴うため、指示があるときのみ行う） |
+| 配置先 | `C:\usr\OpenFocusBridge\`（下記「配置とCapture Oneへの登録」）。ユーザーデータは `%LOCALAPPDATA%\OpenFocusBridge\` にあり、配置先には置かない |
+| Capture Oneへの登録 | プラグインを `%LOCALAPPDATA%\CaptureOne\Plugins\local.openfocusbridge` から `C:\usr\OpenFocusBridge\CaptureOnePlugin` へのジャンクションで登録（2026-12-14 ユーザー指示）。「プログラムから開く」への登録は行わない（プラグイン経由にしたため） |
 | 利用者が別途用意するランタイム・外部ツール | .NET 10 Desktop Runtime（x64）、OpenFocus デスクトップ版（既定の場所 `C:\Program Files\OpenFocus\OpenFocus.exe`。アプリの［設定］で変更可） |
 | 製品ライセンス | 公開時に決定 |
 | 第三者ライセンス表記 | 公開時に決定（現時点でNuGetパッケージ・第三者ライブラリの同梱なし） |
@@ -47,10 +47,11 @@
 - 公開済みZIPを同じ版数で上書きしない。旧ZIPを削除しない。公開準備・コミット・pushは分けて実行する。
 - 第三者ライセンス表記は実際に同梱するコンポーネントに限る。
 
-### 固定の配置先 `bin/Release/`（2026-12-14 ユーザー指示。本プロジェクト固有）
+### 配置とCapture Oneへの登録（2026-12-14 ユーザー指示。本プロジェクト固有）
 
-- 画像処理アプリとしてOSの「プログラムから開く」に登録するため、パスが版数で変わらない `bin/Release/` を設け、`bin/Release-<Version>/` と同じバイナリのコピーを置く。共通規約の「EXEを別の共通フォルダーへコピーして起動しない」に対する、本プロジェクトだけの例外。
-- 複製は製品プロジェクトのビルド（`CopyToFixedRelease` ターゲット）で行う。Releaseビルドのたびに `bin/Release/` を空にしてから写すため、古い版のファイルは残らない。アプリが起動中だと複製に失敗するので、終了してからビルドする。
-- `bin/Release-<Version>/` はこれまでどおり版数別に残し、上書きしない。`bin/Release/` は常に最新のReleaseビルドで置き換える。どちらもGit管理対象外。
-- ユーザーの動作確認は `bin/Release/OpenFocusBridge.exe` で行う。完了報告の起動リンクもこのEXEを指す。
-- `bin/Release/` は開発・検証用の固定パスで、正式配置先（`C:\usr\`）とは別。
+- 以前の固定の出力先 `bin/Release/`（ビルドのたびに複製）は取りやめた。代わりに、ポータブルアプリのフォルダー `C:\usr\OpenFocusBridge\` にブリッジとプラグインを置き、そこをCapture Oneに登録する。ユーザーの動作確認はこの配置で行う。完了報告の起動先もここを指す。
+- 構成：`C:\usr\OpenFocusBridge\OpenFocusBridge.exe`（ブリッジ一式）、`C:\usr\OpenFocusBridge\CaptureOnePlugin\`（`OpenFocusBridgePlugin.dll`・`manifest.xml`）。プラグインは一つ上のフォルダーのブリッジEXEを起動する。
+- 配置は `scripts/Deploy-Usr.ps1` で行う。検証済みの `bin/Release-<Version>/` からpdbを除いて写し、全ファイルのSHA256を照合する。古い配置はごみ箱へ移す。プラグインのジャンクションも作り直す。新しい版を検証したら、この手順で配置する（共通規約の「正式配置は指示があるときのみ」に対する、本プロジェクトだけの例外）。
+- Capture Oneは自分のプラグインフォルダー（`%LOCALAPPDATA%\CaptureOne\Plugins\`）しか見ないため、ジャンクションで `C:\usr` を参照させる。登録を外すときは `Deploy-Usr.ps1 -Unregister`（ジャンクションだけを消し、配置は残す）。
+- プラグインDLLは、Capture Oneのプラグインホストが `Assembly.LoadFrom` で読み込むため、Capture Oneの起動中は使用中で上書きできない。プラグインを更新するときはCapture Oneを終了する（スクリプトは起動中なら止まる）。ブリッジEXEは別プロセスで、開いているあいだだけ使用中になる。ブリッジだけの更新は、Capture Oneの起動中でも `Deploy-Usr.ps1 -BridgeOnly` でできる。
+- `bin/Release-<Version>/` は版数別に残し、上書きしない。
