@@ -9,3 +9,6 @@ obj/
 !Distribution/*.zip
 # 公開用の梱包作業場所
 packaging/
+
+# 利用者が入手した第三者の資料（Capture One Plugin SDKなど）。リポジトリに入れない
+UserProvideRes/

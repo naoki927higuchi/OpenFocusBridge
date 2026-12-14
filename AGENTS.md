@@ -15,7 +15,7 @@
 | 製品プロジェクト | `OpenFocusBridge/OpenFocusBridge.csproj`（.NET 10 / WPF、EXE名 `OpenFocusBridge.exe`）。ロジックは `OpenFocusBridge.Core`、検証は `OpenFocusBridge.Checks`（コンソール） |
 | バージョン設定元 | `VERSION.txt`（3桁） |
 | Windowsリリース出力 | `bin/Release-<Version>/`。加えて固定の配置先 `bin/Release/`（下記「固定の配置先」） |
-| 検証方法 | `dotnet run --project OpenFocusBridge.Checks -c Release`（UIを使わない検証）。画面での確認は設計書 §5 |
+| 検証方法 | `dotnet run --project OpenFocusBridge.Checks -c Release`（UIを使わない検証）。画面での確認は設計書 §6 |
 | 公開先 | `Distribution/`（公開はユーザーの指示があるときのみ） |
 | 正式配置先 | 未定（指示があるときのみ。共通規約では `C:\usr\OpenFocusBridge\`）。ユーザーデータは `%LOCALAPPDATA%\OpenFocusBridge\` |
 | 「プログラムから開く」への登録 | 未定（段階3以降で決める。登録はインストールを伴うため、指示があるときのみ行う） |
