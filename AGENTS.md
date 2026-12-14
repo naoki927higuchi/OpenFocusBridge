@@ -14,7 +14,7 @@
 | 対象プラットフォーム | Windows |
 | 製品プロジェクト | `OpenFocusBridge/OpenFocusBridge.csproj`（.NET 10 / WPF、EXE名 `OpenFocusBridge.exe`）。ロジックは `OpenFocusBridge.Core`、検証は `OpenFocusBridge.Checks`（コンソール） |
 | バージョン設定元 | `VERSION.txt`（3桁） |
-| Windowsリリース出力 | `bin/Release-<Version>/` |
+| Windowsリリース出力 | `bin/Release-<Version>/`。加えて固定の配置先 `bin/Release/`（下記「固定の配置先」） |
 | 検証方法 | `dotnet run --project OpenFocusBridge.Checks -c Release`（UIを使わない検証）。画面での確認は設計書 §5 |
 | 公開先 | `Distribution/`（公開はユーザーの指示があるときのみ） |
 | 正式配置先 | 未定（指示があるときのみ。共通規約では `C:\usr\OpenFocusBridge\`）。ユーザーデータは `%LOCALAPPDATA%\OpenFocusBridge\` |
@@ -46,3 +46,11 @@
 - 配布ZIPは1ファイル100MB未満とする。ランタイムや外部ツールは同梱せず、上表の必要物・入手先・導入方法を `Distribution/README.md` と同梱READMEに記載する。100MB未満にできない場合はユーザーに相談する。
 - 公開済みZIPを同じ版数で上書きしない。旧ZIPを削除しない。公開準備・コミット・pushは分けて実行する。
 - 第三者ライセンス表記は実際に同梱するコンポーネントに限る。
+
+### 固定の配置先 `bin/Release/`（2026-12-14 ユーザー指示。本プロジェクト固有）
+
+- 画像処理アプリとしてOSの「プログラムから開く」に登録するため、パスが版数で変わらない `bin/Release/` を設け、`bin/Release-<Version>/` と同じバイナリのコピーを置く。共通規約の「EXEを別の共通フォルダーへコピーして起動しない」に対する、本プロジェクトだけの例外。
+- 複製は製品プロジェクトのビルド（`CopyToFixedRelease` ターゲット）で行う。Releaseビルドのたびに `bin/Release/` を空にしてから写すため、古い版のファイルは残らない。アプリが起動中だと複製に失敗するので、終了してからビルドする。
+- `bin/Release-<Version>/` はこれまでどおり版数別に残し、上書きしない。`bin/Release/` は常に最新のReleaseビルドで置き換える。どちらもGit管理対象外。
+- ユーザーの動作確認は `bin/Release/OpenFocusBridge.exe` で行う。完了報告の起動リンクもこのEXEを指す。
+- `bin/Release/` は開発・検証用の固定パスで、正式配置先（`C:\usr\`）とは別。
