@@ -19,7 +19,7 @@
 | 公開先 | `Distribution/`（公開はユーザーの指示があるときのみ） |
 | 正式配置先 | 未定（指示があるときのみ。共通規約では `C:\usr\OpenFocusBridge\`）。ユーザーデータは `%LOCALAPPDATA%\OpenFocusBridge\` |
 | 「プログラムから開く」への登録 | 未定（段階3以降で決める。登録はインストールを伴うため、指示があるときのみ行う） |
-| 利用者が別途用意するランタイム・外部ツール | .NET 10 Desktop Runtime（x64）、Python と OpenFocus CLI（pipの `openfocus`） |
+| 利用者が別途用意するランタイム・外部ツール | .NET 10 Desktop Runtime（x64）、OpenFocus デスクトップ版（既定の場所 `C:\Program Files\OpenFocus\OpenFocus.exe`。アプリの［設定］で変更可） |
 | 製品ライセンス | 公開時に決定 |
 | 第三者ライセンス表記 | 公開時に決定（現時点でNuGetパッケージ・第三者ライブラリの同梱なし） |
 

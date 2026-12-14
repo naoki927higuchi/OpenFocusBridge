@@ -2,11 +2,20 @@ using System.Text.Json;
 
 namespace OpenFocusBridge.Core;
 
-/// <summary>%LOCALAPPDATA%\OpenFocusBridge\settings.json に保存する前回の選択。</summary>
+/// <summary>%LOCALAPPDATA%\OpenFocusBridge\settings.json に保存する前回の選択と設定。</summary>
 public sealed class AppSettings
 {
+    /// <summary>OpenFocusの既定の場所（PATHは通っていない）。</summary>
+    public const string DefaultOpenFocusPath = @"C:\Program Files\OpenFocus\OpenFocus.exe";
+
     public string MethodId { get; set; } = StackOptions.DefaultMethodId;
     public string FormatId { get; set; } = StackOptions.DefaultFormatId;
+
+    /// <summary>終了時に、受け取ったファイル（Capture Oneが書き出した中間ファイル）を削除する。</summary>
+    public bool DeleteIntermediates { get; set; } = true;
+
+    /// <summary>OpenFocus.exe の場所。</summary>
+    public string OpenFocusPath { get; set; } = DefaultOpenFocusPath;
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
@@ -37,10 +46,11 @@ public sealed class AppSettings
         File.Move(tmp, path, overwrite: true);
     }
 
-    /// <summary>知らない値を既定値へ戻す。</summary>
+    /// <summary>知らない値・空の値を既定値へ戻す。</summary>
     public void Normalize()
     {
         MethodId = StackOptions.MethodOrDefault(MethodId).Id;
         FormatId = StackOptions.FormatOrDefault(FormatId).Id;
+        if (string.IsNullOrWhiteSpace(OpenFocusPath)) OpenFocusPath = DefaultOpenFocusPath;
     }
 }

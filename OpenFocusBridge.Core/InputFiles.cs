@@ -5,7 +5,7 @@ public static class InputFiles
 {
     /// <summary>OpenFocusに渡せると想定する画像の拡張子。</summary>
     public static readonly IReadOnlyList<string> ImageExtensions =
-        [".tif", ".tiff", ".jpg", ".jpeg", ".png", ".bmp"];
+        [".tif", ".tiff", ".jpg", ".jpeg", ".png", ".bmp", ".webp"];
 
     public static bool IsImageExtension(string path) =>
         ImageExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);

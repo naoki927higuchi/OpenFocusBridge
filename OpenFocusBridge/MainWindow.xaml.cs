@@ -26,6 +26,7 @@ public partial class MainWindow : Window
         FormatCombo.ItemsSource = StackOptions.Formats;
         MethodCombo.SelectedItem = StackOptions.MethodOrDefault(_settings.MethodId);
         FormatCombo.SelectedItem = StackOptions.FormatOrDefault(_settings.FormatId);
+        DeleteCheck.IsChecked = _settings.DeleteIntermediates;
         _loadingOptions = false;
 
         Refresh();
@@ -80,6 +81,7 @@ public partial class MainWindow : Window
         if (total < 2) warnings.Add("合成には2枚以上の画像が必要です");
         if (bad > 0) warnings.Add($"読めないファイルが{bad}件あります");
         if (resolutions.Count > 1) warnings.Add($"解像度が揃っていません（{string.Join(" / ", resolutions)}）");
+        if (!File.Exists(_settings.OpenFocusPath)) warnings.Add("OpenFocusが見つかりません（［設定］→［OpenFocusの場所］）");
         WarningText.Text = string.Join("　", warnings);
 
         var method = MethodCombo.SelectedItem as StackMethod ?? StackOptions.MethodOrDefault(null);
@@ -88,7 +90,8 @@ public partial class MainWindow : Window
         {
             var output = StackOptions.ProposeOutputPath(_items[0].FullPath, format);
             OutputText.Text = output;
-            CommandText.Text = "openfocus " + StackOptions.QuoteForDisplay(StackOptions.CliArguments("<一時フォルダー>", output, method));
+            CommandText.Text = StackOptions.CommandLineForDisplay(_settings.OpenFocusPath,
+                StackOptions.CliArguments("<一時フォルダー>", output, method));
         }
         else
         {
@@ -113,22 +116,60 @@ public partial class MainWindow : Window
         // 前回の選択として記録する。
         _settings.MethodId = method.Id;
         _settings.FormatId = format.Id;
+        SaveSettings();
+
+        // モック：合成（ハードリンク・CLI実行・保存）は次の段階で実装する。合成後と同じく、ここで終了する。
+        var nl = Environment.NewLine;
+        MessageBox.Show(this,
+            "モックのため合成は行いません。実装後は次を実行します。" + nl + nl +
+            $"対象：{_items.Count}枚" + nl +
+            $"方式：{method.Label}" + nl +
+            $"保存先：{OutputText.Text}" + nl + nl +
+            CommandText.Text + nl + nl +
+            (DeleteCheck.IsChecked == true ? "OKで終了し、受け取った中間ファイルを削除します。" : "OKで終了します（中間ファイルは残します）。"),
+            "OpenFocusBridge（モック）", MessageBoxButton.OK, MessageBoxImage.Information);
+        Close();
+    }
+
+    private void OnCancel(object sender, RoutedEventArgs e) => Close();
+
+    private void OnOpenFocusPath(object sender, RoutedEventArgs e)
+    {
+        var dlg = new OpenFocusPathWindow(_settings.OpenFocusPath) { Owner = this };
+        if (dlg.ShowDialog() != true) return;
+        _settings.OpenFocusPath = dlg.SelectedPath;
+        SaveSettings();
+        Refresh();
+    }
+
+    /// <summary>
+    /// 終了時（合成・キャンセル・×のいずれでも）。チェックの状態を記録し、ONなら受け取った中間ファイルを削除する。
+    /// </summary>
+    private void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        bool delete = DeleteCheck.IsChecked == true;
+        _settings.DeleteIntermediates = delete;
+        SaveSettings();
+        if (!delete) return;
+
+        var result = IntermediateFiles.Delete(_items.Select(i => i.FullPath));
+        if (result.Failed.Count > 0)
+        {
+            var nl = Environment.NewLine;
+            var list = string.Join(nl, result.Failed.Take(10).Select(f => $"{Path.GetFileName(f.Path)}：{f.Reason}"));
+            if (result.Failed.Count > 10) list += nl + $"ほか{result.Failed.Count - 10}件";
+            MessageBox.Show(this, $"中間ファイルを{result.Deleted.Count}件削除しましたが、{result.Failed.Count}件は削除できませんでした。" + nl + nl + list,
+                "OpenFocusBridge", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void SaveSettings()
+    {
         try { _settings.Save(); }
         catch (Exception ex)
         {
             MessageBox.Show(this, "設定を保存できませんでした。" + Environment.NewLine + ex.Message, "OpenFocusBridge",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
-
-        // モック：合成（ハードリンク・CLI実行・保存）は次の段階で実装する。
-        MessageBox.Show(this,
-            "モックのため合成は行いません。実装後は次を実行します。" + Environment.NewLine + Environment.NewLine +
-            $"対象：{_items.Count}枚" + Environment.NewLine +
-            $"方式：{method.Label}" + Environment.NewLine +
-            $"保存先：{OutputText.Text}" + Environment.NewLine + Environment.NewLine +
-            CommandText.Text,
-            "OpenFocusBridge（モック）", MessageBoxButton.OK, MessageBoxImage.Information);
     }
-
-    private void OnCancel(object sender, RoutedEventArgs e) => Close();
 }

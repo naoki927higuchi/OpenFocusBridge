@@ -15,12 +15,14 @@ public static class StackOptions
         new("C", "OpenFocus C（ピラミッド）", "openfocus_c"),
     ];
 
-    // 実際にCLIが書き出せる形式は合成の実装時に確認する（設計.md §3）。
+    // OpenFocus 2.1.7のマニュアル「Supported Output Formats」の単一画像の形式（JPG, PNG, BMP, TIFF, WebP）。
     public static readonly IReadOnlyList<OutputFormat> Formats =
     [
         new("TIFF", "TIFF（.tif）", ".tif"),
         new("PNG", "PNG（.png）", ".png"),
         new("JPEG", "JPEG（.jpg）", ".jpg"),
+        new("BMP", "BMP（.bmp）", ".bmp"),
+        new("WEBP", "WebP（.webp）", ".webp"),
     ];
 
     public const string DefaultMethodId = "A";
@@ -50,6 +52,10 @@ public static class StackOptions
     /// <summary>OpenFocus CLIの引数（表示・実行用）。</summary>
     public static IReadOnlyList<string> CliArguments(string inputFolder, string outputPath, StackMethod method) =>
         ["-i", inputFolder, "-o", outputPath, "-m", method.CliValue];
+
+    /// <summary>実行予定のコマンド行（表示用）。</summary>
+    public static string CommandLineForDisplay(string exePath, IEnumerable<string> args) =>
+        QuoteForDisplay([exePath, .. args]);
 
     public static string QuoteForDisplay(IEnumerable<string> args) =>
         string.Join(" ", args.Select(a => a.Contains(' ') || a.Length == 0 ? $"\"{a}\"" : a));

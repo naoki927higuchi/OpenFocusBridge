@@ -56,6 +56,34 @@ try
     loaded = AppSettings.Load(sp);
     Check(loaded.MethodId == "A" && loaded.FormatId == "TIFF", "不正な設定値は既定へ戻す");
 
+    var fresh = AppSettings.Load(Path.Combine(work, "none.json"));
+    Check(fresh.DeleteIntermediates && fresh.OpenFocusPath == @"C:\Program Files\OpenFocus\OpenFocus.exe", "既定：中間ファイルを削除・OpenFocusの既定の場所");
+    new AppSettings { DeleteIntermediates = false, OpenFocusPath = @"D:\x\OpenFocus.exe" }.Save(sp);
+    loaded = AppSettings.Load(sp);
+    Check(!loaded.DeleteIntermediates && loaded.OpenFocusPath == @"D:\x\OpenFocus.exe", "削除のチェックとOpenFocusの場所を保存・読込");
+    File.WriteAllText(sp, "{\"OpenFocusPath\":\"  \"}");
+    Check(AppSettings.Load(sp).OpenFocusPath == AppSettings.DefaultOpenFocusPath, "空のOpenFocusの場所は既定へ戻す");
+    Check(StackOptions.Formats.Select(f => f.Extension).SequenceEqual([".tif", ".png", ".jpg", ".bmp", ".webp"]), "保存形式はOpenFocusの出力形式（TIFF/PNG/JPEG/BMP/WebP）");
+    var cmd = StackOptions.CommandLineForDisplay(AppSettings.DefaultOpenFocusPath, StackOptions.CliArguments(@"C:\t", @"C:\d\o.tif", StackOptions.MethodOrDefault("A")));
+    Check(cmd == "\"C:\\Program Files\\OpenFocus\\OpenFocus.exe\" -i C:\\t -o C:\\d\\o.tif -m openfocus_a", $"表示用のコマンド行（{cmd}）");
+
+    // --- IntermediateFiles ---
+    var del = Path.Combine(work, "del");
+    Directory.CreateDirectory(del);
+    string[] inter = [Path.Combine(del, "a.tif"), Path.Combine(del, "b.TIFF"), Path.Combine(del, "c.jpg")];
+    foreach (var f in inter) File.WriteAllText(f, "x");
+    string raw = Path.Combine(del, "orig.CR3"), keep = Path.Combine(del, "other.tif");
+    File.WriteAllText(raw, "x"); File.WriteAllText(keep, "x");
+    string locked = Path.Combine(del, "locked.tif");
+    File.WriteAllText(locked, "x");
+    IntermediateFiles.Result dr;
+    using (new FileStream(locked, FileMode.Open, FileAccess.Read, FileShare.Read))
+        dr = IntermediateFiles.Delete([.. inter, raw, locked, Path.Combine(del, "missing.tif"), inter[0].ToUpperInvariant()]);
+    Check(inter.All(f => !File.Exists(f)) && dr.Deleted.Count == 3, "受け取った画像ファイルを削除");
+    Check(File.Exists(raw), "画像の拡張子でないファイル（RAW）は削除しない");
+    Check(File.Exists(keep), "受け取っていないファイルは削除しない");
+    Check(dr.Failed.Count == 1 && dr.Failed[0].Path == locked && File.Exists(locked), "使用中で削除できないファイルは失敗として返す");
+
     // --- SingleInstance ---
     var name = "OpenFocusBridge.Checks-" + Guid.NewGuid().ToString("N");
     using (var primary = new SingleInstance(name))
