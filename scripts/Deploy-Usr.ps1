@@ -4,8 +4,9 @@
 
 .DESCRIPTION
   - 配置先：C:\usr\OpenFocusBridge\（ブリッジEXE一式）と C:\usr\OpenFocusBridge\CaptureOnePlugin\（プラグイン）。
-  - 登録：%LOCALAPPDATA%\CaptureOne\Plugins\local.openfocusbridge を C:\usr\OpenFocusBridge\CaptureOnePlugin への
-    ジャンクションにする（Capture One は自分のプラグインフォルダーしか見ないため）。
+  - 登録：%LOCALAPPDATA%\CaptureOne\Plugins\<id>（manifest.xml の id）を C:\usr\OpenFocusBridge\CaptureOnePlugin への
+    ジャンクションにする（Capture One は自分のプラグインフォルダーしか見ないため）。1.4.0までの id（local.openfocusbridge）の
+    ジャンクションが残っていれば外す。
   - Capture One の起動中はプラグインのDLLがプラグインホストに読み込まれているため配置しない。ブリッジの起動中も配置しない。
   - 古い配置はごみ箱へ移す。pdbは写さない。写した全ファイルのSHA256を元と照合する。
   - ユーザーデータは %LOCALAPPDATA%\OpenFocusBridge\ にあり、配置先には置かれない。
@@ -24,10 +25,11 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
-$pluginId = 'local.openfocusbridge'
+$pluginId = 'naoki927higuchi.openfocusbridge'   # OpenFocusBridgePlugin\manifest.xml の id と同じ
+$oldPluginIds = @('local.openfocusbridge')     # 1.4.0までの id
 $link = Join-Path $env:LOCALAPPDATA "CaptureOne\Plugins\$pluginId"
 
-function Remove-Link {
+function Remove-Link([string]$link = $script:link) {
     if (Test-Path $link) {
         $item = Get-Item $link -Force
         if (-not $item.LinkType) { throw "$link はジャンクションではありません。手動で確認してください。" }
@@ -40,7 +42,11 @@ function Remove-Link {
 if (-not $BridgeOnly -and (Get-Process CaptureOne -ErrorAction SilentlyContinue)) { throw 'Capture One が起動中です。終了してから実行してください（プラグインのDLLがプラグインホストに読み込まれて使用中のため）。ブリッジだけなら -BridgeOnly。' }
 if (Get-Process OpenFocusBridge -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$Target\*" }) { throw "配置先の OpenFocusBridge が起動中です。終了してから実行してください。" }
 
-if ($Unregister) { Remove-Link; return }
+function Remove-OldLinks {
+    foreach ($old in $oldPluginIds) { Remove-Link (Join-Path $env:LOCALAPPDATA "CaptureOne\Plugins\$old") }
+}
+
+if ($Unregister) { Remove-Link; Remove-OldLinks; return }
 
 if (-not $Version) { $Version = (Get-Content (Join-Path $root 'VERSION.txt') -Raw).Trim() }
 $src = Join-Path $root "bin\Release-$Version"
@@ -81,6 +87,7 @@ if ($bad.Count) { throw "SHA256が一致しないファイルがあります：$
 
 # プラグインの登録（ジャンクション）
 New-Item -ItemType Directory -Force (Split-Path $link -Parent) | Out-Null
+Remove-OldLinks
 Remove-Link
 New-Item -ItemType Junction -Path $link -Target (Join-Path $Target 'CaptureOnePlugin') | Out-Null
 "登録した：$link → $(Join-Path $Target 'CaptureOnePlugin')"

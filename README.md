@@ -1,0 +1,90 @@
+# OpenFocusBridge
+
+[日本語](README.ja.md)
+
+A Capture One plugin for Windows that focus-stacks the images you select in Capture One with [OpenFocus](https://openfocus.top/) and imports the result back into Capture One.
+
+Capture One exports the selected images as 16-bit TIFF. In the OpenFocusBridge window you choose the method and other options and start stacking; the result is imported into the same collection as the source images.
+
+## Tested environment and no warranty
+
+The author made this for their own setup. It has been tested with:
+
+| | Version |
+|---|---|
+| Windows | Windows 11 Pro (x64) |
+| Capture One | 16.9.2.3976 (catalogs; sessions not tested) |
+| OpenFocus | Desktop 2.1.7 |
+| .NET | .NET 10 Desktop Runtime (x64) |
+
+**Other environments and versions are not guaranteed to work.** An update to Capture One or OpenFocus may break it. Bug reports are welcome, but fixes are not promised. Use at your own risk.
+
+## Requirements (install separately)
+
+The plugin does not include any of the following.
+
+1. **Capture One** for Windows (a version that supports plugins)
+2. **OpenFocus desktop**: download and install it from <https://openfocus.top/#download>. The default location is `C:\Program Files\OpenFocus\OpenFocus.exe`.
+3. **.NET 10 Desktop Runtime (x64)**: install ".NET Desktop Runtime" for "Windows x64" from <https://dotnet.microsoft.com/download/dotnet/10.0>. Without it the stacking window does not open (Windows shows a message asking you to install .NET).
+
+## Install
+
+1. Download `OpenFocusBridge-<version>.coplugin`.
+2. (Optional) Check the SHA256: run `Get-FileHash .\OpenFocusBridge-<version>.coplugin` in PowerShell and compare it with the `.sha256` file.
+3. In Capture One, open Edit > Preferences > Plugins, click **+**, and select the `.coplugin` file.
+4. Check that "OpenFocusBridge" appears in the list and is enabled.
+
+Double-clicking a `.coplugin` file does not install it; use the steps above. Copying the files into the plugin folder by hand is not supported.
+
+## Usage
+
+1. In Capture One, select two or more images taken at different focus distances.
+2. From the Edit With menu, choose **Focus stack with OpenFocus (OpenFocusBridge)**.
+3. Capture One exports the images with its export settings (16-bit TIFF at 100% by default) and the OpenFocusBridge window opens.
+4. Choose the options and click **Stack with OpenFocus**.
+
+| Option | Description |
+|---|---|
+| Method | OpenFocus A / B (depth map) / C (pyramid). OpenFocus `-m` |
+| Alignment | None / ECC (default) / Homography / ECC + homography / OpenFocus. OpenFocus `-a` |
+| Format | TIFF / PNG / JPEG / BMP / WebP |
+| Save as | The folder is the one Capture One specifies (the folder of the source images). You can change the file name. Without an extension, the extension of the selected format is added |
+| Delete intermediate files on exit | On: only the result is imported into Capture One. Off: the intermediate TIFF files exported by Capture One are imported too |
+
+- When stacking finishes, the window closes and the result is imported into Capture One. Closing with **Cancel** imports nothing.
+- The selected options, the window position and size, and the column widths are remembered.
+
+### OpenFocus location
+
+If OpenFocus is not in the default location, you are asked for it when the window opens. Select `OpenFocus.exe` in the folder where OpenFocus is installed. If OpenFocus is not installed, install it first. You can also change it later in Settings > OpenFocus location.
+
+### Language
+
+Switch between Japanese and English in Settings > 言語 / Language. The first time, the language follows the Windows display language (English unless it is Japanese). The menu item in Capture One changes after Capture One is restarted.
+
+## Update and uninstall
+
+- Update: install the new `.coplugin` the same way. If that fails, remove the old version in Preferences > Plugins, restart Capture One, and then install (Capture One keeps the plugin files in use while it runs).
+- Uninstall: remove it in Preferences > Plugins.
+- Settings are stored in `%LOCALAPPDATA%\OpenFocusBridge\settings.json`. They remain after uninstalling; delete the folder by hand if you no longer need it.
+
+## Troubleshooting
+
+The plugin and OpenFocusBridge.exe are **not digitally signed**. Depending on your setup you may see the following.
+
+| Symptom | What to do |
+|---|---|
+| The downloaded file is blocked | In File Explorer, right-click the file > Properties > General, tick **Unblock**, and click OK. In PowerShell: `Unblock-File .\OpenFocusBridge-<version>.coplugin` |
+| The browser warns that the file "isn't commonly downloaded" | Choose **Keep** in the download list (... > Keep / Show more > Keep anyway). Check the SHA256 if you are unsure |
+| Nothing happens, or "cannot start", when you choose the menu item | With Windows 11 **Smart App Control** turned on, unsigned programs are blocked (check it in Windows Security > App & browser control). In that case this plugin cannot be used. Turning Smart App Control off just for this is not recommended |
+| Antivirus software detects or quarantines it | New unsigned programs are sometimes falsely detected. Add an exclusion at your own judgment, or stop using it |
+| The stacking window does not open and asks you to install .NET | Install the .NET 10 Desktop Runtime (x64) (see Requirements) |
+| "OpenFocus not found" | See OpenFocus location |
+| Stacking fails | The error message shows the last lines of OpenFocus output. Also check that OpenFocus runs on its own |
+
+- Plugin log: `%LOCALAPPDATA%\CaptureOne\Logs\Plugins\naoki927higuchi.openfocusbridge.log`
+- While stacking, a hidden work folder `.OpenFocusBridge-…` is created next to the exported images (in Capture One's temporary folder) and removed afterwards. It contains hard links to the images; the images themselves are not deleted.
+
+## License
+
+Not decided yet.

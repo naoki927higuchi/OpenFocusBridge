@@ -1,8 +1,8 @@
 <settings>
-  <id>local.openfocusbridge</id>
+  <id>naoki927higuchi.openfocusbridge</id>
   <entryPoint>OpenFocusBridgePlugin</entryPoint>
   <name>OpenFocusBridge</name>
   <version>0.0.0</version>
-  <manufacturer>OpenFocusBridge</manufacturer>
-  <description>選択したバリアントを16bit TIFFに書き出し、OpenFocusBridge（OpenFocusによる深度合成）へ渡します。</description>
+  <manufacturer>naoki927higuchi</manufacturer>
+  <description>Focus stack the selected variants with OpenFocus. Exports them as 16-bit TIFF and opens OpenFocusBridge; the result is imported back into Capture One. OpenFocusで深度合成し、結果をCapture Oneに取り込みます。</description>
 </settings>

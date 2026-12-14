@@ -4,15 +4,15 @@
         Title="OpenFocusの場所" Width="620" SizeToContent="Height" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" FontSize="13">
     <StackPanel Margin="14">
-        <TextBlock Text="OpenFocus.exe の場所：" Margin="0,0,0,6"/>
+        <TextBlock x:Name="PathLabel" Text="OpenFocus.exe の場所：" Margin="0,0,0,6"/>
         <DockPanel>
-            <Button DockPanel.Dock="Right" Content="参照..." Width="80" Margin="8,0,0,0" Click="OnBrowse"/>
+            <Button DockPanel.Dock="Right" x:Name="BrowseButton" Content="参照..." Width="80" Margin="8,0,0,0" Click="OnBrowse"/>
             <TextBox x:Name="PathText" Padding="4,3" TextChanged="OnPathChanged"/>
         </DockPanel>
         <TextBlock x:Name="StatusText" Margin="0,6,0,0"/>
         <DockPanel Margin="0,16,0,0" LastChildFill="False">
-            <Button DockPanel.Dock="Left" Content="既定に戻す" Width="100" Click="OnReset"/>
-            <Button DockPanel.Dock="Right" Content="キャンセル" Width="90" Margin="8,0,0,0" IsCancel="True"/>
+            <Button DockPanel.Dock="Left" x:Name="ResetButton" Content="既定に戻す" MinWidth="100" Padding="8,0" Click="OnReset"/>
+            <Button DockPanel.Dock="Right" x:Name="CancelButton" Content="キャンセル" Width="90" Margin="8,0,0,0" IsCancel="True"/>
             <Button DockPanel.Dock="Right" Content="OK" Width="90" IsDefault="True" Click="OnOk"/>
         </DockPanel>
     </StackPanel>

@@ -11,13 +11,14 @@ namespace OpenFocusBridgePlugin
     /// Capture One の編集プラグイン。選択したバリアントをCapture Oneに16bit TIFFで書き出させ、
     /// そのパス一覧をブリッジEXE（OpenFocusBridge.exe）へタスクファイルで渡して終了を待ち、
     /// ブリッジが返した画像をCapture Oneに取り込ませる。画面と合成はブリッジ側が受け持つ。
-    /// ログは Console.Out → %LOCALAPPDATA%\CaptureOne\Logs\Plugins\local.openfocusbridge.log
+    /// ログは Console.Out → %LOCALAPPDATA%\CaptureOne\Logs\Plugins\<manifestのid>.log
     /// </summary>
     public class OpenFocusBridgePlugin : IEditingPlugin, IVariantProcessing
     {
         private const string StackActionId = "OpenFocusBridge.Stack";
 
-        private static PluginAction StackAction() => new PluginAction("OpenFocusで深度合成（OpenFocusBridge）", StackActionId);
+        private static PluginAction StackAction() => new PluginAction(
+            PluginText.T(PluginText.IsEnglish(), "OpenFocusで深度合成（OpenFocusBridge）", "Focus stack with OpenFocus (OpenFocusBridge)"), StackActionId);
 
         #region IEditingPlugin
 
@@ -45,9 +46,10 @@ namespace OpenFocusBridgePlugin
             Console.Out.WriteLine($"StartEditingTask: {files.Count} files, dest={dest}, temp={temp}, doctype={docType}");
             foreach (var f in files.Take(5)) Console.Out.WriteLine("  file: " + f);
 
+            bool en = PluginText.IsEnglish();
             var exe = BridgeLocator.Find(out var tried);
             if (exe == null)
-                throw new PluginException("OpenFocusBridge.exe が見つかりません。探した場所：" + tried);
+                throw new PluginException(PluginText.T(en, "OpenFocusBridge.exe が見つかりません。探した場所：", "OpenFocusBridge.exe was not found. Searched: ") + tried);
 
             var work = Path.Combine(Path.GetTempPath(), "OpenFocusBridge");
             Directory.CreateDirectory(work);
@@ -65,10 +67,10 @@ namespace OpenFocusBridgePlugin
                 Console.Out.WriteLine("Start: " + exe);
                 using (var p = Process.Start(psi))
                 {
-                    if (p == null) throw new PluginException("OpenFocusBridge を起動できませんでした。");
+                    if (p == null) throw new PluginException(PluginText.T(en, "OpenFocusBridge を起動できませんでした。", "Could not start OpenFocusBridge."));
                     while (!p.WaitForExit(300))
                     {
-                        if (argProgress != null && argProgress(0, 1, "OpenFocusBridge の画面で操作してください"))
+                        if (argProgress != null && argProgress(0, 1, PluginText.T(en, "OpenFocusBridge の画面で操作してください", "Continue in the OpenFocusBridge window")))
                         {
                             Console.Out.WriteLine("Cancelled from Capture One");
                             try { p.Kill(); } catch (Exception) { }
@@ -77,15 +79,17 @@ namespace OpenFocusBridgePlugin
                     }
                     Console.Out.WriteLine("Bridge exited: " + p.ExitCode);
                     if (!File.Exists(resultPath))
-                        throw new PluginException("OpenFocusBridge が結果を返さずに終了しました（終了コード " + p.ExitCode + "）。");
+                        throw new PluginException(PluginText.T(en,
+                            "OpenFocusBridge が結果を返さずに終了しました（終了コード " + p.ExitCode + "）。",
+                            "OpenFocusBridge exited without returning a result (exit code " + p.ExitCode + ")."));
                 }
 
                 var result = TaskFiles.ReadResult(resultPath);
                 Console.Out.WriteLine($"Result: {result.Status} {result.Message} images={result.Images.Count}");
                 if (result.Status == TaskFiles.StatusCancelled) throw new PluginOperationCancelled();
                 if (result.Status != TaskFiles.StatusOk)
-                    throw new PluginException(string.IsNullOrEmpty(result.Message) ? "OpenFocusBridge でエラーが発生しました。" : result.Message);
-                argProgress?.Invoke(1, 1, "完了");
+                    throw new PluginException(string.IsNullOrEmpty(result.Message) ? PluginText.T(en, "OpenFocusBridge でエラーが発生しました。", "An error occurred in OpenFocusBridge.") : result.Message);
+                argProgress?.Invoke(1, 1, PluginText.T(en, "完了", "Done"));
                 return new PluginActionImageResult(result.Images.Where(File.Exists).ToArray());
             }
             finally

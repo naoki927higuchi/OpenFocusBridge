@@ -34,7 +34,10 @@ public sealed class FileItem : INotifyPropertyChanged
     public string PixelFormat => _probe?.Info?.PixelFormat ?? "";
     public string SizeText => _probe == null || _probe.FileSize <= 0 ? "" : FormatSize(_probe.FileSize);
     public string ModifiedText => _probe?.Modified?.ToString("yyyy-MM-dd HH:mm:ss") ?? "";
-    public string Status => _probe == null ? "読込中" : _probe.Error ?? (InputFiles.IsImageExtension(FullPath) ? "OK" : "対象外の拡張子");
+    public string Status => _probe == null ? Lang.T("読込中", "Loading") : _probe.Error ?? (InputFiles.IsImageExtension(FullPath) ? "OK" : Lang.T("対象外の拡張子", "Unsupported extension"));
+
+    /// <summary>言語を切り替えたときに、言語で変わる表示を更新させる。</summary>
+    public void RefreshTexts() { OnChanged(nameof(PixelFormat)); OnChanged(nameof(Status)); }
 
     public static string FormatSize(long bytes) => bytes switch
     {

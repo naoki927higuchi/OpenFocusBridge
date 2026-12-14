@@ -47,7 +47,7 @@ public static class C1TaskFile
                 case "file": t.Files.Add(v); break;
             }
         }
-        if (t.ResultPath.Length == 0) throw new InvalidDataException("タスクファイルに result がありません");
+        if (t.ResultPath.Length == 0) throw new InvalidDataException(Lang.T("タスクファイルに result がありません", "The task file has no result entry"));
         return t;
     }
 

@@ -33,6 +33,7 @@
 
   <ItemGroup>
     <None Include="manifest.xml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="icon.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- manifest.xml の version を VERSION.txt に合わせて出力する。 -->

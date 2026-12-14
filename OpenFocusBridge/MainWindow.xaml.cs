@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using OpenFocusBridge.Core;
+using static OpenFocusBridge.Core.Lang;
 
 namespace OpenFocusBridge;
 
@@ -30,12 +31,6 @@ public partial class MainWindow : Window
     {
         _c1Task = c1Task;
         InitializeComponent();
-        var ver = typeof(MainWindow).Assembly.GetName().Version;
-        Title = $"OpenFocusBridge {ver?.ToString(3)}" + (c1Task != null ? "（Capture Oneから）" : "");
-        if (c1Task != null)
-            DeleteCheck.ToolTip = "OFFにすると、Capture Oneが書き出した中間ファイルも合成結果と一緒にCapture Oneへ取り込みます（Keep processed variants に相当）。"
-                + "ONなら合成結果だけを取り込みます（中間ファイルはCapture Oneが自分の一時フォルダーから消します）。";
-
         FileList.ItemsSource = _items;
 
         _loadingOptions = true;
@@ -49,8 +44,109 @@ public partial class MainWindow : Window
         _loadingOptions = false;
 
         _elapsedTimer.Tick += (_, _) => UpdateRunText();
+        ContentRendered += OnFirstRendered;
         RestorePlacement();
+        ApplyLanguage();
+    }
+
+    /// <summary>OpenFocusの入手先（設計.md §3「OpenFocusの場所」）。</summary>
+    public const string OpenFocusDownloadUrl = "https://openfocus.top/#download";
+
+    /// <summary>画面の文字を今の言語にする（設計.md §3「言語」）。起動時と言語の切り替え時に呼ぶ。</summary>
+    private void ApplyLanguage()
+    {
+        bool c1 = _c1Task != null;
+        var ver = typeof(MainWindow).Assembly.GetName().Version;
+        Title = $"OpenFocusBridge {ver?.ToString(3)}" + (c1 ? T("（Capture Oneから）", " (from Capture One)") : "");
+        SettingsMenu.Header = T("設定(_S)", "_Settings");
+        OpenFocusPathMenu.Header = T("OpenFocusの場所(_O)...", "_OpenFocus location...");
+        LangJaMenu.IsChecked = !IsEnglish;
+        LangEnMenu.IsChecked = IsEnglish;
+        MethodLabel.Text = T("方式：", "Method:");
+        AlignLabel.Text = T("位置合わせ：", "Alignment:");
+        FormatLabel.Text = T("保存形式：", "Format:");
+        DestLabel.Text = T("保存先：", "Save as:");
+        AlignCombo.ToolTip = T("OpenFocusの -a。ピント位置で像の大きさが変わる（フォーカスブリージング）レンズでは位置合わせを使います。",
+            "OpenFocus -a. Use alignment for lenses whose image size changes with focus (focus breathing).");
+        DeleteCheck.Content = T("終了時に中間ファイルを削除", "Delete intermediate files on exit");
+        DeleteCheck.ToolTip = c1
+            ? T("OFFにすると、Capture Oneが書き出した中間ファイルも合成結果と一緒にCapture Oneへ取り込みます（Keep processed variants に相当）。"
+                + "ONなら合成結果だけを取り込みます（中間ファイルはCapture Oneが自分の一時フォルダーから消します）。",
+                "When off, the intermediate files exported by Capture One are imported into Capture One together with the result (like \"Keep processed variants\"). "
+                + "When on, only the result is imported (Capture One removes the intermediate files from its temporary folder).")
+            : T("ONにすると、合成でもキャンセルでも、終了時に受け取った画像ファイル（Capture Oneが書き出した中間ファイル）を削除します。ごみ箱には移しません。",
+                "When on, the received image files (intermediate files exported by Capture One) are deleted on exit, whether you stack or cancel. They are not moved to the Recycle Bin.");
+        string[] headers = IsEnglish
+            ? ["#", "File name", "Resolution", "Color / depth", "Type", "Size", "Modified", "Status", "Folder"]
+            : ["#", "ファイル名", "解像度", "色・ビット深度", "形式", "サイズ", "更新日時", "状態", "フォルダー"];
+        for (int i = 0; i < Math.Min(headers.Length, FileGridView.Columns.Count); i++) FileGridView.Columns[i].Header = headers[i];
+
+        // 選択肢の表示名を作り直す（選択はそのまま）。
+        bool loading = _loadingOptions;
+        _loadingOptions = true;
+        try
+        {
+            Rebind(MethodCombo, StackOptions.Methods);
+            Rebind(AlignCombo, StackOptions.Alignments);
+            Rebind(FormatCombo, StackOptions.Formats);
+        }
+        finally { _loadingOptions = loading; }
+        foreach (var item in _items) item.RefreshTexts();
+
+        UpdateButtonTexts();
+        if (IsRunning) UpdateRunText();
         Refresh();
+    }
+
+    private static void Rebind(ComboBox combo, System.Collections.IEnumerable items)
+    {
+        var selected = combo.SelectedItem;
+        combo.ItemsSource = null;
+        combo.ItemsSource = items;
+        combo.SelectedItem = selected;
+    }
+
+    private void UpdateButtonTexts()
+    {
+        StartButton.Content = IsRunning ? T("合成中...", "Stacking...") : T("OpenFocusで合成", "Stack with OpenFocus");
+        CancelButton.Content = IsRunning ? T("合成を中止", "Stop") : T("キャンセル", "Cancel");
+    }
+
+    private void OnLanguage(object sender, RoutedEventArgs e)
+    {
+        if ((sender as MenuItem)?.Tag is not string lang) return;
+        Current = lang;
+        _settings.Language = Current;
+        SaveSettings();
+        ApplyLanguage();
+    }
+
+    /// <summary>最初に表示されたとき：OpenFocusが設定の場所になければ、場所を選ばせる（設計.md §3「OpenFocusの場所」）。</summary>
+    private void OnFirstRendered(object? sender, EventArgs e)
+    {
+        ContentRendered -= OnFirstRendered;
+        if (!File.Exists(_settings.OpenFocusPath)) PromptOpenFocusLocation();
+    }
+
+    private void PromptOpenFocusLocation()
+    {
+        var nl = Environment.NewLine;
+        var path = _settings.OpenFocusPath;
+        var ask = MessageBox.Show(this,
+            T($"OpenFocusが見つかりません。{nl}{path}{nl}{nl}OpenFocusをインストールした場所の OpenFocus.exe を選んでください。",
+              $"OpenFocus was not found.{nl}{path}{nl}{nl}Please select OpenFocus.exe in the folder where OpenFocus is installed."),
+            "OpenFocusBridge", MessageBoxButton.OKCancel, MessageBoxImage.Information);
+        if (ask == MessageBoxResult.OK && OpenFocusPathWindow.Browse(this, path) is { } picked && File.Exists(picked))
+        {
+            _settings.OpenFocusPath = picked;
+            SaveSettings();
+            Refresh();
+            return;
+        }
+        MessageBox.Show(this,
+            T($"OpenFocusがないため合成できません。先にOpenFocusをインストールしてください。{nl}{nl}入手先：{OpenFocusDownloadUrl}{nl}{nl}インストールした後は、［設定］→［OpenFocusの場所］で指定できます。",
+              $"Stacking is not possible without OpenFocus. Please install OpenFocus first.{nl}{nl}Download: {OpenFocusDownloadUrl}{nl}{nl}After installing it, you can set its location in Settings > OpenFocus location."),
+            "OpenFocusBridge", MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 
     private bool IsRunning => _runCancel != null;
@@ -127,7 +223,7 @@ public partial class MainWindow : Window
         var name = StackOptions.ResolveFileName(NameBox.Text, SelectedFormat, out error);
         if (name == null) return null;
         var path = Path.Combine(OutputFolder, name);
-        if (File.Exists(path) || Directory.Exists(path)) { error = "同じ名前のファイルが保存先にあります"; return null; }
+        if (File.Exists(path) || Directory.Exists(path)) { error = T("同じ名前のファイルが保存先にあります", "A file with the same name already exists"); return null; }
         return path;
     }
 
@@ -141,14 +237,16 @@ public partial class MainWindow : Window
         var resolutions = _items.Where(i => i.IsOk).Select(i => i.Resolution).Distinct().ToList();
 
         SummaryText.Text = loading > 0
-            ? $"受け取ったファイル：{total}枚（情報を読込中 {loading}枚）"
-            : $"受け取ったファイル：{total}枚" + (resolutions.Count == 1 ? $"　解像度 {resolutions[0]}" : "");
+            ? T($"受け取ったファイル：{total}枚（情報を読込中 {loading}枚）", $"Received files: {total} (reading info: {loading})")
+            : T($"受け取ったファイル：{total}枚", $"Received files: {total}") + (resolutions.Count == 1 ? T($"　解像度 {resolutions[0]}", $"   Resolution {resolutions[0]}") : "");
 
         var warnings = new List<string>();
-        if (total < 2) warnings.Add("合成には2枚以上の画像が必要です");
-        if (bad > 0) warnings.Add($"読めないファイルが{bad}件あります");
-        if (resolutions.Count > 1) warnings.Add($"解像度が揃っていません（{string.Join(" / ", resolutions)}）");
-        if (!File.Exists(_settings.OpenFocusPath)) warnings.Add("OpenFocusが見つかりません（［設定］→［OpenFocusの場所］）");
+        if (total < 2) warnings.Add(T("合成には2枚以上の画像が必要です", "At least 2 images are needed"));
+        if (bad > 0) warnings.Add(T($"読めないファイルが{bad}件あります", $"{bad} file(s) cannot be read"));
+        if (resolutions.Count > 1) warnings.Add(T($"解像度が揃っていません（{string.Join(" / ", resolutions)}）", $"Resolutions differ ({string.Join(" / ", resolutions)})"));
+        if (!File.Exists(_settings.OpenFocusPath))
+            warnings.Add(T("OpenFocusが見つかりません。先にOpenFocusをインストールし、［設定］→［OpenFocusの場所］で指定してください",
+                "OpenFocus not found. Install OpenFocus first, then set it in Settings > OpenFocus location"));
 
         if (total > 0)
         {
@@ -157,10 +255,11 @@ public partial class MainWindow : Window
             var output = CurrentOutputPath(DateTime.Now, out var nameError);
             if (nameError != null) warnings.Add(nameError);
             NameBox.ToolTip = output != null && _nameEdited && !NameBox.Text.Trim().Equals(Path.GetFileName(output), StringComparison.OrdinalIgnoreCase)
-                ? $"保存するファイル名：{Path.GetFileName(output)}"
-                : "保存するファイル名。拡張子を省くと保存形式の拡張子を付けます。.jpg などの画像の拡張子を入力すると、その形式で保存します。";
+                ? T($"保存するファイル名：{Path.GetFileName(output)}", $"File name to save: {Path.GetFileName(output)}")
+                : T("保存するファイル名。拡張子を省くと保存形式の拡張子を付けます。.jpg などの画像の拡張子を入力すると、その形式で保存します。",
+                    "File name to save. Without an extension, the extension of the selected format is added. If you type an image extension such as .jpg, the file is saved in that format.");
             CommandText.Text = output == null ? "" : StackOptions.CommandLineForDisplay(_settings.OpenFocusPath,
-                StackOptions.CliArguments("<作業フォルダー>", output, SelectedMethod, SelectedAlignment));
+                StackOptions.CliArguments(T("<作業フォルダー>", "<work folder>"), output, SelectedMethod, SelectedAlignment));
         }
         else
         {
@@ -168,7 +267,8 @@ public partial class MainWindow : Window
             SetNameText("");
             CommandText.Text = "";
         }
-        WarningText.Text = string.Join("　", warnings);
+        WarningText.Text = string.Join(T("　", "   "), warnings);
+        WarningText.ToolTip = warnings.Count > 0 ? string.Join(Environment.NewLine, warnings) : null;
 
         StartButton.IsEnabled = loading == 0 && warnings.Count == 0;
     }
@@ -212,7 +312,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            outcome = RunOutcome.Fail("合成の準備中にエラーが発生しました。" + Environment.NewLine + ex.Message);
+            outcome = RunOutcome.Fail(T("合成の準備中にエラーが発生しました。", "An error occurred while preparing to stack.") + Environment.NewLine + ex.Message);
         }
         finally
         {
@@ -239,7 +339,7 @@ public partial class MainWindow : Window
         {
             WriteC1Result(new C1TaskFile.Result { Status = C1TaskFile.StatusError, Message = "OpenFocusBridge：" + outcome.Message });
         }
-        MessageBox.Show(this, outcome.Message, "OpenFocusBridge：合成できませんでした", MessageBoxButton.OK, MessageBoxImage.Error);
+        MessageBox.Show(this, outcome.Message, T("OpenFocusBridge：合成できませんでした", "OpenFocusBridge: stacking failed"), MessageBoxButton.OK, MessageBoxImage.Error);
         if (_c1Task != null || _closeAfterRun) { Close(); return; }
         Refresh();
     }
@@ -256,7 +356,7 @@ public partial class MainWindow : Window
         CancellationToken cancel)
     {
         var nl = Environment.NewLine;
-        SetStage("作業フォルダーを準備しています");
+        SetStage(T("作業フォルダーを準備しています", "Preparing the work folder"));
         WorkFolder work;
         try
         {
@@ -272,7 +372,7 @@ public partial class MainWindow : Window
             if (cancel.IsCancellationRequested) return RunOutcome.Cancel();
             var args = StackOptions.CliArguments(work.Path, output, method, alignment);
             CommandText.Text = StackOptions.CommandLineForDisplay(_settings.OpenFocusPath, args);
-            SetStage("OpenFocusを起動しています");
+            SetStage(T("OpenFocusを起動しています", "Starting OpenFocus"));
             var progress = new Progress<OpenFocusRunner.Progress>(p => SetStage(p.Text));
             var r = await OpenFocusRunner.RunAsync(_settings.OpenFocusPath, args, progress, cancel);
 
@@ -282,7 +382,7 @@ public partial class MainWindow : Window
                 return RunOutcome.Cancel();
             }
             if (r.StartError != null)
-                return RunOutcome.Fail($"OpenFocusを起動できませんでした。{nl}{_settings.OpenFocusPath}{nl}{r.StartError}");
+                return RunOutcome.Fail(T("OpenFocusを起動できませんでした。", "Could not start OpenFocus.") + $"{nl}{_settings.OpenFocusPath}{nl}{r.StartError}");
 
             var ok = r.ExitCode == 0 && r.DoneOk != false && File.Exists(output) && new FileInfo(output).Length > 0;
             if (ok) return RunOutcome.Ok();
@@ -290,11 +390,11 @@ public partial class MainWindow : Window
             DeletePartialOutput(output);
             var why = r.ExitCode switch
             {
-                0 => File.Exists(output) ? "出力ファイルが空でした。" : "出力ファイルが作られませんでした。",
-                2 => "OpenFocusが引数を受け付けませんでした（終了コード 2）。",
-                _ => $"OpenFocusが処理に失敗しました（終了コード {r.ExitCode}）。",
+                0 => File.Exists(output) ? T("出力ファイルが空でした。", "The output file was empty.") : T("出力ファイルが作られませんでした。", "The output file was not created."),
+                2 => T("OpenFocusが引数を受け付けませんでした（終了コード 2）。", "OpenFocus did not accept the arguments (exit code 2)."),
+                _ => T($"OpenFocusが処理に失敗しました（終了コード {r.ExitCode}）。", $"OpenFocus failed (exit code {r.ExitCode})."),
             };
-            var tail = r.StdErrTail.Count > 0 ? nl + nl + "OpenFocusの出力（最後の部分）：" + nl + string.Join(nl, r.StdErrTail.TakeLast(8)) : "";
+            var tail = r.StdErrTail.Count > 0 ? nl + nl + T("OpenFocusの出力（最後の部分）：", "OpenFocus output (last lines):") + nl + string.Join(nl, r.StdErrTail.TakeLast(8)) : "";
             return RunOutcome.Fail(why + tail);
         }
         finally
@@ -321,7 +421,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             // 合成結果は返す。写せなかったことだけ伝える。
-            MessageBox.Show(this, "合成結果はCapture Oneへ取り込みますが、中間ファイルを写せませんでした。" + Environment.NewLine + ex.Message,
+            MessageBox.Show(this, T("合成結果はCapture Oneへ取り込みますが、中間ファイルを写せませんでした。", "The result will be imported into Capture One, but the intermediate files could not be copied.") + Environment.NewLine + ex.Message,
                 "OpenFocusBridge", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         WriteC1Result(result);
@@ -345,12 +445,11 @@ public partial class MainWindow : Window
         MethodCombo.IsEnabled = AlignCombo.IsEnabled = FormatCombo.IsEnabled = DeleteCheck.IsEnabled = !running;
         NameBox.IsReadOnly = running;
         StartButton.IsEnabled = false;
-        StartButton.Content = running ? "合成中..." : "OpenFocusで合成";
         CancelButton.IsEnabled = true;
-        CancelButton.Content = running ? "合成を中止" : "キャンセル";
+        UpdateButtonTexts();
         RunPanel.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
         CommandText.Visibility = running ? Visibility.Collapsed : Visibility.Visible;
-        if (running) SetStage("準備しています");
+        if (running) SetStage(T("準備しています", "Preparing"));
     }
 
     private void SetStage(string text)
@@ -376,7 +475,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, "Capture Oneへ結果を返せませんでした。" + Environment.NewLine + ex.Message, "OpenFocusBridge",
+            MessageBox.Show(this, T("Capture Oneへ結果を返せませんでした。", "Could not return the result to Capture One.") + Environment.NewLine + ex.Message, "OpenFocusBridge",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -395,7 +494,7 @@ public partial class MainWindow : Window
     {
         if (_runCancel is { IsCancellationRequested: false } cts)
         {
-            SetStage("中止しています");
+            SetStage(T("中止しています", "Stopping"));
             CancelButton.IsEnabled = false;
             cts.Cancel();
         }
@@ -441,9 +540,10 @@ public partial class MainWindow : Window
         if (result.Failed.Count > 0)
         {
             var nl = Environment.NewLine;
-            var list = string.Join(nl, result.Failed.Take(10).Select(f => $"{Path.GetFileName(f.Path)}：{f.Reason}"));
-            if (result.Failed.Count > 10) list += nl + $"ほか{result.Failed.Count - 10}件";
-            MessageBox.Show(this, $"中間ファイルを{result.Deleted.Count}件削除しましたが、{result.Failed.Count}件は削除できませんでした。" + nl + nl + list,
+            var list = string.Join(nl, result.Failed.Take(10).Select(f => $"{Path.GetFileName(f.Path)}{T("：", ": ")}{f.Reason}"));
+            if (result.Failed.Count > 10) list += nl + T($"ほか{result.Failed.Count - 10}件", $"and {result.Failed.Count - 10} more");
+            MessageBox.Show(this, T($"中間ファイルを{result.Deleted.Count}件削除しましたが、{result.Failed.Count}件は削除できませんでした。",
+                $"Deleted {result.Deleted.Count} intermediate file(s), but {result.Failed.Count} could not be deleted.") + nl + nl + list,
                 "OpenFocusBridge", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -494,7 +594,7 @@ public partial class MainWindow : Window
         try { _settings.Save(); }
         catch (Exception ex)
         {
-            MessageBox.Show(this, "設定を保存できませんでした。" + Environment.NewLine + ex.Message, "OpenFocusBridge",
+            MessageBox.Show(this, T("設定を保存できませんでした。", "Could not save the settings.") + Environment.NewLine + ex.Message, "OpenFocusBridge",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }

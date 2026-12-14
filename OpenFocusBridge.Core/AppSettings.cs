@@ -18,6 +18,9 @@ public sealed class AppSettings
     /// <summary>OpenFocus.exe の場所。</summary>
     public string OpenFocusPath { get; set; } = DefaultOpenFocusPath;
 
+    /// <summary>画面の言語（"ja" / "en"）。未設定なら null（Windowsの表示言語で決める）。</summary>
+    public string? Language { get; set; }
+
     /// <summary>画面の位置と大きさ（通常の状態のもの）。未記録なら null。</summary>
     public double? WindowLeft { get; set; }
     public double? WindowTop { get; set; }
@@ -64,6 +67,7 @@ public sealed class AppSettings
         FormatId = StackOptions.FormatOrDefault(FormatId).Id;
         AlignmentId = StackOptions.AlignmentOrDefault(AlignmentId).Id;
         if (string.IsNullOrWhiteSpace(OpenFocusPath)) OpenFocusPath = DefaultOpenFocusPath;
+        if (Language is not (Lang.Japanese or Lang.English)) Language = null;
         static bool Bad(double? v) => v is { } d && (double.IsNaN(d) || double.IsInfinity(d));
         if (Bad(WindowLeft) || Bad(WindowTop) || Bad(WindowWidth) || Bad(WindowHeight) || WindowWidth <= 0 || WindowHeight <= 0)
             WindowLeft = WindowTop = WindowWidth = WindowHeight = null;

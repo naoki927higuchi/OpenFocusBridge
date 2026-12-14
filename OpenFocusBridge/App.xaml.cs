@@ -11,6 +11,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        Lang.Current = Lang.Resolve(AppSettings.Load().Language);
 
         // Capture Oneプラグインから「--c1-task <タスクファイル>」で起動された場合。
         // 1回の呼び出しで全ファイルを受け取るので、単一インスタンスの集約は使わない。
@@ -20,7 +21,7 @@ public partial class App : Application
             try { task = C1TaskFile.ReadTask(e.Args[1]); }
             catch (Exception ex)
             {
-                MessageBox.Show("Capture Oneからのタスクを読めませんでした。" + Environment.NewLine + ex.Message,
+                MessageBox.Show(Lang.T("Capture Oneからのタスクを読めませんでした。", "Could not read the task from Capture One.") + Environment.NewLine + ex.Message,
                     "OpenFocusBridge", MessageBoxButton.OK, MessageBoxImage.Error);
                 Shutdown(2);
                 return;
@@ -70,7 +71,7 @@ public partial class App : Application
 
     private void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
-        MessageBox.Show("予期しないエラーが発生しました。" + Environment.NewLine + Environment.NewLine + e.Exception.Message,
+        MessageBox.Show(Lang.T("予期しないエラーが発生しました。", "An unexpected error occurred.") + Environment.NewLine + Environment.NewLine + e.Exception.Message,
             "OpenFocusBridge", MessageBoxButton.OK, MessageBoxImage.Error);
         e.Handled = true;
     }

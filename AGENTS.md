@@ -16,9 +16,9 @@
 | バージョン設定元 | `VERSION.txt`（3桁） |
 | Windowsリリース出力 | `bin/Release-<Version>/`（ブリッジ一式）と `bin/Release-<Version>/CaptureOnePlugin/`（プラグイン）。配置先と同じ構成 |
 | 検証方法 | `dotnet run --project OpenFocusBridge.Checks -c Release`（UIを使わない検証）。画面での確認は設計書 §6。Capture One上での確認はユーザーが `C:\usr\OpenFocusBridge` の配置で行う |
-| 公開先 | `Distribution/`（公開はユーザーの指示があるときのみ） |
+| 公開先 | `Distribution/`（公開はユーザーの指示があるときのみ）。配布物は `.coplugin`（設計.md §7）。`scripts/Build-Coplugin.ps1` で `bin/Package-<Version>/` に作る |
 | 配置先 | `C:\usr\OpenFocusBridge\`（下記「配置とCapture Oneへの登録」）。ユーザーデータは `%LOCALAPPDATA%\OpenFocusBridge\` にあり、配置先には置かない |
-| Capture Oneへの登録 | プラグインを `%LOCALAPPDATA%\CaptureOne\Plugins\local.openfocusbridge` から `C:\usr\OpenFocusBridge\CaptureOnePlugin` へのジャンクションで登録（2026-12-14 ユーザー指示）。「プログラムから開く」への登録は行わない（プラグイン経由にしたため） |
+| Capture Oneへの登録 | 開発中は、プラグインを `%LOCALAPPDATA%\CaptureOne\Plugins\<id>`（1.5.0から `naoki927higuchi.openfocusbridge`、1.4.0までは `local.openfocusbridge`）から `C:\usr\OpenFocusBridge\CaptureOnePlugin` へのジャンクションで登録（2026-12-14 ユーザー指示。配布の検討後も継続と決定）。「プログラムから開く」への登録は行わない（プラグイン経由にしたため） |
 | 利用者が別途用意するランタイム・外部ツール | .NET 10 Desktop Runtime（x64）、OpenFocus デスクトップ版（既定の場所 `C:\Program Files\OpenFocus\OpenFocus.exe`。アプリの［設定］で変更可） |
 | 製品ライセンス | 公開時に決定 |
 | 第三者ライセンス表記 | 公開時に決定（現時点でNuGetパッケージ・第三者ライブラリの同梱なし） |
@@ -52,6 +52,6 @@
 - 以前の固定の出力先 `bin/Release/`（ビルドのたびに複製）は取りやめた。代わりに、ポータブルアプリのフォルダー `C:\usr\OpenFocusBridge\` にブリッジとプラグインを置き、そこをCapture Oneに登録する。ユーザーの動作確認はこの配置で行う。完了報告の起動先もここを指す。
 - 構成：`C:\usr\OpenFocusBridge\OpenFocusBridge.exe`（ブリッジ一式）、`C:\usr\OpenFocusBridge\CaptureOnePlugin\`（`OpenFocusBridgePlugin.dll`・`manifest.xml`）。プラグインは一つ上のフォルダーのブリッジEXEを起動する。
 - 配置は `scripts/Deploy-Usr.ps1` で行う。検証済みの `bin/Release-<Version>/` からpdbを除いて写し、全ファイルのSHA256を照合する。古い配置はごみ箱へ移す。プラグインのジャンクションも作り直す。新しい版を検証したら、この手順で配置する（共通規約の「正式配置は指示があるときのみ」に対する、本プロジェクトだけの例外）。
-- Capture Oneは自分のプラグインフォルダー（`%LOCALAPPDATA%\CaptureOne\Plugins\`）しか見ないため、ジャンクションで `C:\usr` を参照させる。登録を外すときは `Deploy-Usr.ps1 -Unregister`（ジャンクションだけを消し、配置は残す）。
+- Capture Oneは自分のプラグインフォルダー（`%LOCALAPPDATA%\CaptureOne\Plugins\`）しか見ないため、ジャンクションで `C:\usr` を参照させる。ジャンクション名はmanifest.xmlのidと同じにする（`Deploy-Usr.ps1` の `$pluginId`）。配布用の `.coplugin` をCapture Oneに入れて試すときは、同じidのジャンクションを先に外す（`-Unregister`）。登録を外すときは `Deploy-Usr.ps1 -Unregister`（ジャンクションだけを消し、配置は残す）。
 - プラグインDLLは、Capture Oneのプラグインホストが `Assembly.LoadFrom` で読み込むため、Capture Oneの起動中は使用中で上書きできない。プラグインを更新するときはCapture Oneを終了する（スクリプトは起動中なら止まる）。ブリッジEXEは別プロセスで、開いているあいだだけ使用中になる。ブリッジだけの更新は、Capture Oneの起動中でも `Deploy-Usr.ps1 -BridgeOnly` でできる。
 - `bin/Release-<Version>/` は版数別に残し、上書きしない。

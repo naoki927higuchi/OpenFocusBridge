@@ -5,8 +5,12 @@
         WindowStartupLocation="CenterScreen" FontSize="13" Closing="OnClosing">
   <DockPanel>
     <Menu DockPanel.Dock="Top" Background="Transparent" Padding="4,2">
-        <MenuItem Header="設定(_S)">
-            <MenuItem Header="OpenFocusの場所(_O)..." Click="OnOpenFocusPath"/>
+        <MenuItem x:Name="SettingsMenu" Header="設定(_S)">
+            <MenuItem x:Name="OpenFocusPathMenu" Header="OpenFocusの場所(_O)..." Click="OnOpenFocusPath"/>
+            <MenuItem x:Name="LanguageMenu" Header="言語 / Language(_L)">
+                <MenuItem x:Name="LangJaMenu" Header="日本語" IsCheckable="True" Click="OnLanguage" Tag="ja"/>
+                <MenuItem x:Name="LangEnMenu" Header="English" IsCheckable="True" Click="OnLanguage" Tag="en"/>
+            </MenuItem>
         </MenuItem>
     </Menu>
     <Grid Margin="12,6,12,12">
@@ -75,23 +79,20 @@
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
-            <TextBlock Grid.Column="0" Text="方式：" VerticalAlignment="Center" Margin="0,0,6,0"/>
+            <TextBlock Grid.Column="0" x:Name="MethodLabel" Text="方式：" VerticalAlignment="Center" Margin="0,0,6,0"/>
             <ComboBox Grid.Column="1" x:Name="MethodCombo" DisplayMemberPath="Label" SelectionChanged="OnOptionChanged"/>
-            <TextBlock Grid.Column="3" Text="位置合わせ：" VerticalAlignment="Center" Margin="0,0,6,0"/>
-            <ComboBox Grid.Column="4" x:Name="AlignCombo" DisplayMemberPath="Label" SelectionChanged="OnOptionChanged"
-                      ToolTip="OpenFocusの -a。ピント位置で像の大きさが変わる（フォーカスブリージング）レンズでは位置合わせを使います。"/>
-            <TextBlock Grid.Column="6" Text="保存形式：" VerticalAlignment="Center" Margin="0,0,6,0"/>
+            <TextBlock Grid.Column="3" x:Name="AlignLabel" Text="位置合わせ：" VerticalAlignment="Center" Margin="0,0,6,0"/>
+            <ComboBox Grid.Column="4" x:Name="AlignCombo" DisplayMemberPath="Label" SelectionChanged="OnOptionChanged"/>
+            <TextBlock Grid.Column="6" x:Name="FormatLabel" Text="保存形式：" VerticalAlignment="Center" Margin="0,0,6,0"/>
             <ComboBox Grid.Column="7" x:Name="FormatCombo" DisplayMemberPath="Label" SelectionChanged="OnOptionChanged"/>
-            <CheckBox Grid.Column="8" x:Name="DeleteCheck" Content="終了時に中間ファイルを削除" VerticalAlignment="Center" Margin="24,0,0,0"
-                      ToolTip="ONにすると、合成でもキャンセルでも、終了時に受け取った画像ファイル（Capture Oneが書き出した中間ファイル）を削除します。ごみ箱には移しません。"/>
+            <CheckBox Grid.Column="8" x:Name="DeleteCheck" Content="終了時に中間ファイルを削除" VerticalAlignment="Center" Margin="24,0,0,0"/>
 
-            <TextBlock Grid.Row="1" Grid.Column="0" Text="保存先：" VerticalAlignment="Center" Margin="0,8,6,0"/>
+            <TextBlock Grid.Row="1" Grid.Column="0" x:Name="DestLabel" Text="保存先：" VerticalAlignment="Center" Margin="0,8,6,0"/>
             <DockPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="8" Margin="0,8,0,0">
                 <TextBlock DockPanel.Dock="Left" x:Name="FolderText" VerticalAlignment="Center" Foreground="#444"
                            TextTrimming="CharacterEllipsis" MaxWidth="520" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
                 <TextBlock DockPanel.Dock="Left" Text="\" VerticalAlignment="Center" Foreground="#444" Margin="1,0,3,0"/>
-                <TextBox x:Name="NameBox" Padding="3,2" TextChanged="OnNameChanged"
-                         ToolTip="保存するファイル名。拡張子を省くと保存形式の拡張子を付けます。.jpg などの画像の拡張子を入力すると、その形式で保存します。"/>
+                <TextBox x:Name="NameBox" Padding="3,2" TextChanged="OnNameChanged"/>
             </DockPanel>
         </Grid>
 
@@ -103,9 +104,9 @@
             </StackPanel>
             <TextBlock DockPanel.Dock="Left" x:Name="CommandText" Foreground="#666" VerticalAlignment="Center"
                        TextTrimming="CharacterEllipsis" MaxWidth="700" FontFamily="Consolas" FontSize="12"/>
-            <Button DockPanel.Dock="Right" x:Name="CancelButton" Content="キャンセル" Width="110" Height="32"
+            <Button DockPanel.Dock="Right" x:Name="CancelButton" Content="キャンセル" MinWidth="110" Padding="12,0" Height="32"
                     Margin="8,0,0,0" IsCancel="True" Click="OnCancel"/>
-            <Button DockPanel.Dock="Right" x:Name="StartButton" Content="OpenFocusで合成" Width="150" Height="32"
+            <Button DockPanel.Dock="Right" x:Name="StartButton" Content="OpenFocusで合成" MinWidth="150" Padding="12,0" Height="32"
                     IsDefault="True" Click="OnStart"/>
         </DockPanel>
     </Grid>

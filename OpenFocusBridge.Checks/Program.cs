@@ -215,6 +215,35 @@ try
     }
     using (var again = new SingleInstance(name))
         Check(again.IsPrimary, "一次の終了後は次の起動が一次になる");
+
+    // --- 言語（1.5.0） ---
+    Check(Lang.Resolve("ja") == "ja" && Lang.Resolve("en") == "en", "言語の設定値をそのまま使う");
+    Check(Lang.ForCulture(new System.Globalization.CultureInfo("ja-JP")) == "ja" && Lang.ForCulture(new System.Globalization.CultureInfo("en-US")) == "en"
+          && Lang.ForCulture(new System.Globalization.CultureInfo("de-DE")) == "en", "未設定ならWindowsの表示言語（日本語以外は英語）");
+    var lp = Path.Combine(work, "lang.json");
+    new AppSettings { Language = "en" }.Save(lp);
+    Check(AppSettings.Load(lp).Language == "en", "言語の記録の往復");
+    File.WriteAllText(lp, "{\"Language\":\"fr\"}");
+    Check(AppSettings.Load(lp).Language == null, "知らない言語は未設定に戻す");
+    Check(AppSettings.Load(Path.Combine(work, "none2.json")).Language == null, "言語の既定は未設定");
+    var prevLang = Lang.Current;
+    try
+    {
+        Lang.Current = "en";
+        var fmtTif = StackOptions.FormatOrDefault("TIFF");
+        Check(StackOptions.MethodOrDefault("B").Label == "OpenFocus B (depth map)" && StackOptions.AlignmentOrDefault("none").Label == "None"
+              && fmtTif.Label == "TIFF (.tif)", "英語の選択肢");
+        StackOptions.ResolveFileName("a:b", fmtTif, out var enErr);
+        Check(enErr?.StartsWith("The file name contains") == true, $"英語のエラー（{enErr}）");
+        Check(ImageProbe.Probe(broken).Error == "Not a readable image" && ImageProbe.Probe(Path.Combine(work, "none.tif")).Error == "Not found", "英語の読み取りエラー");
+        Check(OpenFocusRunner.ParseEvent("{\"event\": \"load\", \"frames\": 3}")?.Text.Contains("(3 images)") == true, "英語の進捗");
+        var p16en = ImageProbe.Probe(tif16);
+        Lang.Current = "ja";
+        Check(p16en.Info?.PixelFormat == "16bit RGB" && StackOptions.AlignmentOrDefault("none").Label == "なし", "切り替え後は日本語に戻る");
+        Lang.Current = "xx";
+        Check(Lang.Current == "ja", "不明な言語は日本語として扱う");
+    }
+    finally { Lang.Current = prevLang; }
 }
 finally
 {

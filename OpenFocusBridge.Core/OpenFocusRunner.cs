@@ -53,7 +53,7 @@ public sealed class OpenFocusRunner
         Process p;
         try
         {
-            p = Process.Start(psi) ?? throw new InvalidOperationException("プロセスを開始できませんでした。");
+            p = Process.Start(psi) ?? throw new InvalidOperationException(Lang.T("プロセスを開始できませんでした。", "Could not start the process."));
         }
         catch (Exception ex)
         {
@@ -114,12 +114,12 @@ public sealed class OpenFocusRunner
             switch (ev)
             {
                 case "start":
-                    return new(ev, "開始しました");
+                    return new(ev, Lang.T("開始しました", "Started"));
                 case "load":
-                    var frames = root.TryGetProperty("frames", out var f) && f.ValueKind == JsonValueKind.Number ? $"（{f.GetInt32()}枚）" : "";
-                    return new(ev, "画像を読み込みました" + frames + "。位置合わせと合成を行っています");
+                    var frames = root.TryGetProperty("frames", out var f) && f.ValueKind == JsonValueKind.Number ? Lang.T($"（{f.GetInt32()}枚）", $" ({f.GetInt32()} images)") : "";
+                    return new(ev, Lang.T("画像を読み込みました" + frames + "。位置合わせと合成を行っています", "Loaded the images" + frames + ". Aligning and stacking"));
                 case "save":
-                    return new(ev, "結果を保存しています");
+                    return new(ev, Lang.T("結果を保存しています", "Saving the result"));
                 case "done":
                     if (result != null)
                     {
@@ -129,7 +129,7 @@ public sealed class OpenFocusRunner
                             foreach (var o in outs.EnumerateArray())
                                 if (o.GetString() is { } s) result.Outputs.Add(s);
                     }
-                    return new(ev, "完了しました");
+                    return new(ev, Lang.T("完了しました", "Done"));
                 default:
                     return new(ev, ev);
             }

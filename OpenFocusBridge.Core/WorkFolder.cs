@@ -23,9 +23,9 @@ public sealed class WorkFolder : IDisposable
     /// <summary>作業フォルダーを作ってハードリンクを並べる。作れなければ、作りかけを消して IOException を投げる。</summary>
     public static WorkFolder Create(IReadOnlyList<string> inputs, DateTime? now = null)
     {
-        if (inputs.Count == 0) throw new ArgumentException("画像がありません。", nameof(inputs));
+        if (inputs.Count == 0) throw new ArgumentException(Lang.T("画像がありません。", "No images."), nameof(inputs));
         var parent = System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(inputs[0]))
-                     ?? throw new IOException("先頭の画像のフォルダーが分かりません。");
+                     ?? throw new IOException(Lang.T("先頭の画像のフォルダーが分かりません。", "Could not determine the folder of the first image."));
         RemoveStale(parent, now ?? DateTime.Now);
 
         var name = Prefix + (now ?? DateTime.Now).ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + "-" +
@@ -61,15 +61,16 @@ public sealed class WorkFolder : IDisposable
     {
         var reason = err switch
         {
-            17 => "別のドライブにある画像はハードリンクできません", // ERROR_NOT_SAME_DEVICE
-            1 or 50 => "このドライブはハードリンクに対応していません（exFAT・FAT32など）", // ERROR_INVALID_FUNCTION / NOT_SUPPORTED
-            2 or 3 => "画像が見つかりません",
-            5 => "アクセスが拒否されました",
-            1142 => "1つのファイルに作れるハードリンクの数を超えました",
+            17 => Lang.T("別のドライブにある画像はハードリンクできません", "images on a different drive cannot be hard-linked"), // ERROR_NOT_SAME_DEVICE
+            1 or 50 => Lang.T("このドライブはハードリンクに対応していません（exFAT・FAT32など）", "this drive does not support hard links (exFAT, FAT32, etc.)"), // ERROR_INVALID_FUNCTION / NOT_SUPPORTED
+            2 or 3 => Lang.T("画像が見つかりません", "image not found"),
+            5 => Lang.T("アクセスが拒否されました", "access denied"),
+            1142 => Lang.T("1つのファイルに作れるハードリンクの数を超えました", "too many hard links to one file"),
             _ => new System.ComponentModel.Win32Exception(err).Message,
         };
-        return $"作業フォルダーにハードリンクを作れませんでした（{reason}）。{Environment.NewLine}" +
-               $"画像：{src}{Environment.NewLine}作業フォルダーの場所：{parent}";
+        var nl = Environment.NewLine;
+        return Lang.T($"作業フォルダーにハードリンクを作れませんでした（{reason}）。{nl}画像：{src}{nl}作業フォルダーの場所：{parent}",
+            $"Could not create hard links in the work folder ({reason}).{nl}Image: {src}{nl}Work folder location: {parent}");
     }
 
     /// <summary>同じフォルダーに残った古い作業フォルダー（6時間より前）を消す。</summary>

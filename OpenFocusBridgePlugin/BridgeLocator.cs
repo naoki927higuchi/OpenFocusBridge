@@ -7,9 +7,12 @@ using Microsoft.Win32.SafeHandles;
 namespace OpenFocusBridgePlugin
 {
     /// <summary>
-    /// ブリッジEXEの場所を決める。プラグインは C:\usr\OpenFocusBridge\CaptureOnePlugin\ に置き、
-    /// Capture One のプラグインフォルダーからジャンクションで参照させる。ジャンクション経由だと
-    /// アセンブリの場所が %LOCALAPPDATA%\CaptureOne\Plugins\... になるため、実体のパスに解決してから一つ上を見る。
+    /// ブリッジEXEの場所を決める（設計.md §7）。
+    /// 1. 配布（.coplugin）：プラグインと同じフォルダー。
+    /// 2. 開発：プラグインは C:\usr\OpenFocusBridge\CaptureOnePlugin\ に置き、Capture One のプラグインフォルダーから
+    ///    ジャンクションで参照させる。ジャンクション経由だとアセンブリの場所が %LOCALAPPDATA%\CaptureOne\Plugins\... になるため、
+    ///    実体のパスに解決してから一つ上を見る。
+    /// 3. C:\usr\OpenFocusBridge\OpenFocusBridge.exe
     /// </summary>
     internal static class BridgeLocator
     {
@@ -20,6 +23,9 @@ namespace OpenFocusBridgePlugin
         {
             var sb = new StringBuilder();
             var pluginDir = Path.GetDirectoryName(typeof(BridgeLocator).Assembly.Location) ?? "";
+            var sameDir = Path.Combine(pluginDir, ExeName);
+            sb.Append(sameDir).Append("; ");
+            if (File.Exists(sameDir)) { tried = sb.ToString(); return sameDir; }
             foreach (var dir in new[] { ResolveFinalPath(pluginDir), pluginDir })
             {
                 if (string.IsNullOrEmpty(dir)) continue;

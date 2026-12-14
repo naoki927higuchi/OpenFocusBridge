@@ -1,41 +1,53 @@
 namespace OpenFocusBridge.Core;
 
 /// <summary>合成方式。CLIの -m の値と対応する。</summary>
-public sealed record StackMethod(string Id, string Label, string CliValue);
+public sealed record StackMethod(string Id, string LabelJa, string LabelEn, string CliValue)
+{
+    public string Label => Lang.T(LabelJa, LabelEn);
+    public override string ToString() => Label;
+}
 
 /// <summary>位置合わせ。CLIの -a の値と対応する。</summary>
-public sealed record StackAlignment(string Id, string Label, string CliValue);
+public sealed record StackAlignment(string Id, string LabelJa, string LabelEn, string CliValue)
+{
+    public string Label => Lang.T(LabelJa, LabelEn);
+    public override string ToString() => Label;
+}
 
 /// <summary>保存形式。OpenFocus CLIは出力ファイルの拡張子で形式を決める。</summary>
-public sealed record OutputFormat(string Id, string Label, string Extension);
+public sealed record OutputFormat(string Id, string LabelJa, string LabelEn, string Extension)
+{
+    public string Label => Lang.T(LabelJa, LabelEn);
+    public override string ToString() => Label;
+}
 
 public static class StackOptions
 {
     public static readonly IReadOnlyList<StackMethod> Methods =
     [
-        new("A", "OpenFocus A", "openfocus_a"),
-        new("B", "OpenFocus B（深度マップ）", "openfocus_b"),
-        new("C", "OpenFocus C（ピラミッド）", "openfocus_c"),
+        new("A", "OpenFocus A", "OpenFocus A", "openfocus_a"),
+        new("B", "OpenFocus B（深度マップ）", "OpenFocus B (depth map)", "openfocus_b"),
+        new("C", "OpenFocus C（ピラミッド）", "OpenFocus C (pyramid)", "openfocus_c"),
     ];
 
     // OpenFocus 2.1.7の --align, -a の選択肢。既定はECC（2026-12-14 ユーザー決定。OpenFocus自体の既定は none）。
     public static readonly IReadOnlyList<StackAlignment> Alignments =
     [
-        new("none", "なし", "none"),
-        new("ecc", "ECC", "ecc"),
-        new("homography", "ホモグラフィ", "homography"),
-        new("both", "ECC＋ホモグラフィ", "both"),
-        new("openfocus", "OpenFocus", "openfocus"),
+        new("none", "なし", "None", "none"),
+        new("ecc", "ECC", "ECC", "ecc"),
+        new("homography", "ホモグラフィ", "Homography", "homography"),
+        new("both", "ECC＋ホモグラフィ", "ECC + homography", "both"),
+        new("openfocus", "OpenFocus", "OpenFocus", "openfocus"),
     ];
 
     // OpenFocus 2.1.7のマニュアル「Supported Output Formats」の単一画像の形式（JPG, PNG, BMP, TIFF, WebP）。
     public static readonly IReadOnlyList<OutputFormat> Formats =
     [
-        new("TIFF", "TIFF（.tif）", ".tif"),
-        new("PNG", "PNG（.png）", ".png"),
-        new("JPEG", "JPEG（.jpg）", ".jpg"),
-        new("BMP", "BMP（.bmp）", ".bmp"),
-        new("WEBP", "WebP（.webp）", ".webp"),
+        new("TIFF", "TIFF（.tif）", "TIFF (.tif)", ".tif"),
+        new("PNG", "PNG（.png）", "PNG (.png)", ".png"),
+        new("JPEG", "JPEG（.jpg）", "JPEG (.jpg)", ".jpg"),
+        new("BMP", "BMP（.bmp）", "BMP (.bmp)", ".bmp"),
+        new("WEBP", "WebP（.webp）", "WebP (.webp)", ".webp"),
     ];
 
     public const string DefaultMethodId = "A";
@@ -86,18 +98,18 @@ public static class StackOptions
     {
         error = null;
         var name = (typed ?? "").Trim().TrimEnd('.', ' ');
-        if (name.Length == 0) { error = "ファイル名を入力してください"; return null; }
+        if (name.Length == 0) { error = Lang.T("ファイル名を入力してください", "Enter a file name"); return null; }
         if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name.Contains('/') || name.Contains('\\'))
         {
-            error = "ファイル名に使えない文字があります（\\ / : * ? \" < > |）";
+            error = Lang.T("ファイル名に使えない文字があります（\\ / : * ? \" < > |）", "The file name contains characters that are not allowed (\\ / : * ? \" < > |)");
             return null;
         }
         if (!HasOutputImageExtension(name)) name += format.Extension;
         var stem = Path.GetFileNameWithoutExtension(name).TrimEnd('.', ' ').ToUpperInvariant();
-        if (stem.Length == 0) { error = "ファイル名を入力してください"; return null; }
+        if (stem.Length == 0) { error = Lang.T("ファイル名を入力してください", "Enter a file name"); return null; }
         if (stem is "CON" or "PRN" or "AUX" or "NUL" || (stem.Length == 4 && (stem.StartsWith("COM") || stem.StartsWith("LPT")) && char.IsDigit(stem[3])))
         {
-            error = "Windowsで使えないファイル名です";
+            error = Lang.T("Windowsで使えないファイル名です", "This file name is reserved by Windows");
             return null;
         }
         return name;
