@@ -64,7 +64,7 @@ Switch between Japanese and English in Settings > 言語 / Language. The first t
 
 ## Update and uninstall
 
-- Update: install the new `.coplugin` the same way. If that fails, remove the old version in Preferences > Plugins, restart Capture One, and then install (Capture One keeps the plugin files in use while it runs).
+- Update: without removing the old version, select the new `.coplugin` with **+** in the same way, and confirm overwriting when asked. If that fails, remove the old version, restart Capture One, and then install.
 - Uninstall: remove it in Preferences > Plugins.
 - Settings are stored in `%LOCALAPPDATA%\OpenFocusBridge\settings.json`. They remain after uninstalling; delete the folder by hand if you no longer need it.
 
