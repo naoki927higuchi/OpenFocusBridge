@@ -43,7 +43,7 @@ Capture Oneが選んだ画像を16bit TIFFで書き出し、OpenFocusBridgeの�
 ## 使い方
 
 1. Capture Oneで、ピント位置を変えて撮った画像を2枚以上選びます。
-2. 編集のメニュー（Edit With）から「OpenFocusで深度合成（OpenFocusBridge）」を選びます。
+2. ［イメージ］→［開く方法］（Open With）のサブメニューから「OpenFocusで深度合成（OpenFocusBridge）」を選びます。
 3. Capture Oneの書き出し設定（既定は16bit TIFF・100%）で書き出され、OpenFocusBridgeの画面が開きます。
 4. 設定を選んで［OpenFocusで合成］を押します。
 
