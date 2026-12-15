@@ -80,6 +80,35 @@ try
           && StackOptions.ResolveFileName("x.bmp", tiff, out _) == "x.bmp",
         "Capture Oneが取り込める拡張子は従来どおり、直接起動では .bmp も可");
 
+    // --- 古いタスク・結果ファイルの削除（1.5.3、設計.md §5「ログと一時ファイルの整理」） ---
+    {
+        var tf = Path.Combine(work, "tempfiles");
+        Directory.CreateDirectory(tf);
+        var now = new DateTime(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc);
+        string Make(string name, int daysOld, bool readOnly = false)
+        {
+            var p = Path.Combine(tf, name);
+            File.WriteAllText(p, "x");
+            File.SetLastWriteTimeUtc(p, now.AddDays(-daysOld));
+            if (readOnly) File.SetAttributes(p, FileAttributes.ReadOnly);
+            return p;
+        }
+        var oldTask = Make("c1-a.task", 31); var oldResult = Make("c1-a.result", 40, readOnly: true);
+        var oldTmp = Make("c1-b.task.tmp", 31); var oldRtmp = Make("c1-b.result.tmp", 31);
+        var newTask = Make("c1-c.task", 29); var newResult = Make("c1-c.result", 0);
+        var other = Make("other.task", 90); var otherExt = Make("c1-d.txt", 90); var settingsLike = Make("settings.json", 90);
+        Directory.CreateDirectory(Path.Combine(tf, "c1-dir.task"));
+        Directory.SetLastWriteTimeUtc(Path.Combine(tf, "c1-dir.task"), now.AddDays(-90));
+        int n = TempFiles.DeleteOld(tf, TempFiles.MaxAge, now);
+        Check(n == 4 && !File.Exists(oldTask) && !File.Exists(oldResult) && !File.Exists(oldTmp) && !File.Exists(oldRtmp),
+            $"30日より古い c1-*.task・.result・.tmp を消す（{n}件、読み取り専用も）");
+        Check(File.Exists(newTask) && File.Exists(newResult) && File.Exists(other) && File.Exists(otherExt) && File.Exists(settingsLike)
+              && Directory.Exists(Path.Combine(tf, "c1-dir.task")),
+            "30日以内のもの・名前が違うもの・フォルダーは残す");
+        Check(TempFiles.DeleteOld(Path.Combine(tf, "none"), TempFiles.MaxAge, now) == 0 && TempFiles.MaxAge == TimeSpan.FromDays(30),
+            "フォルダーがなければ何もしない・保持は30日");
+    }
+
     // --- AppSettings ---
     var sp = Path.Combine(work, "settings.json");
     new AppSettings { MethodId = "C", FormatId = "PNG", AlignmentId = "openfocus" }.Save(sp);

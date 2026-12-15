@@ -13,6 +13,12 @@ public partial class App : Application
         base.OnStartup(e);
         Lang.Current = Lang.Resolve(AppSettings.Load().Language);
 
+        // 残った古いタスク・結果ファイルを消す（設計.md §5「ログと一時ファイルの整理」）。起動を遅らせないよう別スレッドで。
+        _ = Task.Run(() =>
+        {
+            try { TempFiles.DeleteOld(TempFiles.C1WorkFolder, TempFiles.MaxAge, DateTime.UtcNow); } catch (Exception) { }
+        });
+
         // Capture Oneプラグインから「--c1-task <タスクファイル>」で起動された場合。
         // 1回の呼び出しで全ファイルを受け取るので、単一インスタンスの集約は使わない。
         if (e.Args.Length >= 2 && e.Args[0] == C1TaskFile.ArgName)

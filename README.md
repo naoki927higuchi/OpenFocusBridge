@@ -77,7 +77,7 @@ In Capture One, open Edit > Preferences > Plugins, select "OpenFocusBridge", and
 Removing it with **−** leaves OpenFocusBridge's settings and other data behind. **To remove the plugin data as well**, quit Capture One and run the following in PowerShell (type "PowerShell" in the Start menu to open it, paste the line, and press Enter).
 
 ```powershell
-Remove-Item -LiteralPath "$env:LOCALAPPDATA\OpenFocusBridge", "$env:TEMP\OpenFocusBridge", "$env:LOCALAPPDATA\CaptureOne\Logs\Plugins\naoki927higuchi.openfocusbridge.log" -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath "$env:LOCALAPPDATA\OpenFocusBridge", "$env:TEMP\OpenFocusBridge", "$env:LOCALAPPDATA\CaptureOne\Logs\Plugins\naoki927higuchi.openfocusbridge.log", "$env:LOCALAPPDATA\CaptureOne\Logs\Plugins\naoki927higuchi.openfocusbridge-Previous.log" -Recurse -Force -ErrorAction SilentlyContinue
 ```
 
 What is removed:
@@ -85,8 +85,8 @@ What is removed:
 | Location | Contents |
 |---|---|
 | `%LOCALAPPDATA%\OpenFocusBridge\` | Settings (`settings.json`: selected options, OpenFocus location, language, window position and column widths) |
-| `%TEMP%\OpenFocusBridge\` | Temporary files used to exchange data with Capture One (normally not left behind, but may remain after a crash) |
-| `%LOCALAPPDATA%\CaptureOne\Logs\Plugins\naoki927higuchi.openfocusbridge.log` | Plugin log |
+| `%TEMP%\OpenFocusBridge\` | Temporary files used to exchange data with Capture One (normally not left behind, but may remain after a crash; leftovers older than 30 days are removed automatically the next time the stacking window opens) |
+| `%LOCALAPPDATA%\CaptureOne\Logs\Plugins\naoki927higuchi.openfocusbridge.log` (and `…-Previous.log`) | Plugin log (written by Capture One; when it exceeds 10 MB it is moved to `…-Previous.log`, so it does not grow without limit) |
 
 Stacked results and images imported into Capture One are not removed.
 

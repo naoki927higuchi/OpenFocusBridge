@@ -77,7 +77,7 @@ Capture Oneの［編集］→［環境設定］→［プラグイン］で「Ope
 ［−］で削除しても、OpenFocusBridgeの設定などのデータは残ります。**プラグインのデータも含めて消す場合は**、Capture Oneを終了してから、PowerShellで次を実行してください（スタートメニューで「PowerShell」と入力して起動し、貼り付けてEnter）。
 
 ```powershell
-Remove-Item -LiteralPath "$env:LOCALAPPDATA\OpenFocusBridge", "$env:TEMP\OpenFocusBridge", "$env:LOCALAPPDATA\CaptureOne\Logs\Plugins\naoki927higuchi.openfocusbridge.log" -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath "$env:LOCALAPPDATA\OpenFocusBridge", "$env:TEMP\OpenFocusBridge", "$env:LOCALAPPDATA\CaptureOne\Logs\Plugins\naoki927higuchi.openfocusbridge.log", "$env:LOCALAPPDATA\CaptureOne\Logs\Plugins\naoki927higuchi.openfocusbridge-Previous.log" -Recurse -Force -ErrorAction SilentlyContinue
 ```
 
 消えるもの：
@@ -85,8 +85,8 @@ Remove-Item -LiteralPath "$env:LOCALAPPDATA\OpenFocusBridge", "$env:TEMP\OpenFoc
 | 場所 | 中身 |
 |---|---|
 | `%LOCALAPPDATA%\OpenFocusBridge\` | 設定（`settings.json`：方式などの選択、OpenFocusの場所、言語、画面の位置・列幅） |
-| `%TEMP%\OpenFocusBridge\` | Capture Oneとの受け渡し用の一時ファイル（通常は残りませんが、異常終了などで残ることがあります） |
-| `%LOCALAPPDATA%\CaptureOne\Logs\Plugins\naoki927higuchi.openfocusbridge.log` | プラグインのログ |
+| `%TEMP%\OpenFocusBridge\` | Capture Oneとの受け渡し用の一時ファイル（通常は残りませんが、異常終了などで残ることがあります。残ったものは30日たつと、次に合成の画面を開いたときに自動で消えます） |
+| `%LOCALAPPDATA%\CaptureOne\Logs\Plugins\naoki927higuchi.openfocusbridge.log`（と `…-Previous.log`） | プラグインのログ（Capture Oneが書きます。10MBを超えると `…-Previous.log` に切り替わるので、際限なく大きくはなりません） |
 
 合成結果や、Capture Oneに取り込んだ画像は消えません。
 
