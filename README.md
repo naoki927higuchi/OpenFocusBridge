@@ -51,8 +51,8 @@ Double-clicking a `.coplugin` file does not install it; use the steps above. Cop
 |---|---|
 | Method | OpenFocus A / B (depth map) / C (pyramid). OpenFocus `-m` |
 | Alignment | None / ECC (default) / Homography / ECC + homography / OpenFocus. OpenFocus `-a` |
-| Format | TIFF / PNG / JPEG / BMP / WebP |
-| Save as | The folder is the one Capture One specifies (the folder of the source images). You can change the file name. Without an extension, the extension of the selected format is added |
+| Format | TIFF / PNG / JPEG. BMP and WebP are not offered because Capture One cannot import them (typing .bmp or .webp in the file name also prevents stacking) |
+| Save as | The folder is the one Capture One specifies (the folder of the source images). You can change the file name (clicking the box selects the whole name, so typing replaces it). Without an extension, the extension of the selected format is added |
 | Delete intermediate files on exit | On: only the result is imported into Capture One. Off: the intermediate TIFF files exported by Capture One are imported too |
 
 - When stacking finishes, the window closes and the result is imported into Capture One. Closing with **Cancel** imports nothing.

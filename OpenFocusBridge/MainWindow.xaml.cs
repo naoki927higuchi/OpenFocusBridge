@@ -36,10 +36,11 @@ public partial class MainWindow : Window
         _loadingOptions = true;
         MethodCombo.ItemsSource = StackOptions.Methods;
         AlignCombo.ItemsSource = StackOptions.Alignments;
-        FormatCombo.ItemsSource = StackOptions.Formats;
+        // Capture Oneから開いたときは、Capture Oneが取り込める形式だけ（設計.md §3「保存形式とCapture One」）。
+        FormatCombo.ItemsSource = Formats;
         MethodCombo.SelectedItem = StackOptions.MethodOrDefault(_settings.MethodId);
         AlignCombo.SelectedItem = StackOptions.AlignmentOrDefault(_settings.AlignmentId);
-        FormatCombo.SelectedItem = StackOptions.FormatOrDefault(_settings.FormatId);
+        FormatCombo.SelectedItem = StackOptions.FormatOrDefault(_settings.FormatId, ForC1);
         DeleteCheck.IsChecked = _settings.DeleteIntermediates;
         _loadingOptions = false;
 
@@ -88,7 +89,7 @@ public partial class MainWindow : Window
         {
             Rebind(MethodCombo, StackOptions.Methods);
             Rebind(AlignCombo, StackOptions.Alignments);
-            Rebind(FormatCombo, StackOptions.Formats);
+            Rebind(FormatCombo, Formats);
         }
         finally { _loadingOptions = loading; }
         foreach (var item in _items) item.RefreshTexts();
@@ -190,6 +191,12 @@ public partial class MainWindow : Window
     private StackAlignment SelectedAlignment => AlignCombo.SelectedItem as StackAlignment ?? StackOptions.AlignmentOrDefault(null);
     private OutputFormat SelectedFormat => FormatCombo.SelectedItem as OutputFormat ?? StackOptions.FormatOrDefault(null);
 
+    /// <summary>Capture Oneから起動されたか。</summary>
+    private bool ForC1 => _c1Task != null;
+
+    /// <summary>保存形式の選択肢（Capture Oneから開いたときはTIFF・PNG・JPEGだけ）。</summary>
+    private IReadOnlyList<OutputFormat> Formats => StackOptions.FormatsFor(ForC1);
+
     /// <summary>保存先のフォルダー：Capture Oneから起動されたときはCapture Oneが指定した結果フォルダー、それ以外は先頭の画像のフォルダー。</summary>
     private string OutputFolder =>
         _c1Task is { DestinationFolder.Length: > 0 } ? _c1Task.DestinationFolder : Path.GetDirectoryName(_items[0].FullPath) ?? "";
@@ -208,6 +215,17 @@ public partial class MainWindow : Window
         finally { _settingName = false; }
     }
 
+    // ファイル名の欄にフォーカスが入ったら全体を選択する（設計.md §3「保存先」、1.5.2）。
+    // クリックで入ったときは、クリックがカーソルを置いて選択を消さないよう、フォーカスだけ移してクリックを止める。
+    private void OnNameGotFocus(object sender, System.Windows.Input.KeyboardFocusChangedEventArgs e) => NameBox.SelectAll();
+
+    private void OnNameMouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (NameBox.IsKeyboardFocusWithin) return;
+        NameBox.Focus();
+        e.Handled = true;
+    }
+
     private void OnNameChanged(object sender, TextChangedEventArgs e)
     {
         if (_settingName || !IsInitialized) return;
@@ -220,7 +238,7 @@ public partial class MainWindow : Window
     {
         error = null;
         if (!_nameEdited) return ProposeOutput(now);
-        var name = StackOptions.ResolveFileName(NameBox.Text, SelectedFormat, out error);
+        var name = StackOptions.ResolveFileName(NameBox.Text, SelectedFormat, out error, ForC1);
         if (name == null) return null;
         var path = Path.Combine(OutputFolder, name);
         if (File.Exists(path) || Directory.Exists(path)) { error = T("同じ名前のファイルが保存先にあります", "A file with the same name already exists"); return null; }

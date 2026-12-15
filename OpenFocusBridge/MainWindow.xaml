@@ -92,7 +92,7 @@
                 <TextBlock DockPanel.Dock="Left" x:Name="FolderText" VerticalAlignment="Center" Foreground="#444"
                            TextTrimming="CharacterEllipsis" MaxWidth="520" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
                 <TextBlock DockPanel.Dock="Left" Text="\" VerticalAlignment="Center" Foreground="#444" Margin="1,0,3,0"/>
-                <TextBox x:Name="NameBox" Padding="3,2" TextChanged="OnNameChanged"/>
+                <TextBox x:Name="NameBox" Padding="3,2" TextChanged="OnNameChanged" GotKeyboardFocus="OnNameGotFocus" PreviewMouseLeftButtonDown="OnNameMouseDown"/>
             </DockPanel>
         </Grid>
 

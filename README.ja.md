@@ -51,8 +51,8 @@ Capture Oneが選んだ画像を16bit TIFFで書き出し、OpenFocusBridgeの�
 |---|---|
 | 方式 | OpenFocus A / B（深度マップ）/ C（ピラミッド）。OpenFocusの `-m` |
 | 位置合わせ | なし / ECC（既定）/ ホモグラフィ / ECC＋ホモグラフィ / OpenFocus。OpenFocusの `-a` |
-| 保存形式 | TIFF / PNG / JPEG / BMP / WebP |
-| 保存先 | フォルダーはCapture Oneが指定した場所（元の画像のフォルダー）。ファイル名は変えられます。拡張子を省くと保存形式の拡張子を付けます |
+| 保存形式 | TIFF / PNG / JPEG。Capture OneはBMP・WebPを取り込めないため、選択肢にありません（ファイル名に .bmp・.webp を入力しても合成できません） |
+| 保存先 | フォルダーはCapture Oneが指定した場所（元の画像のフォルダー）。ファイル名は変えられます（欄をクリックすると全体が選ばれ、そのまま入力すると置き換わります）。拡張子を省くと保存形式の拡張子を付けます |
 | 終了時に中間ファイルを削除 | ON：合成結果だけをCapture Oneに取り込みます。OFF：Capture Oneが書き出した中間ファイル（TIFF）も取り込みます |
 
 - 合成が終わると画面が閉じ、合成結果がCapture Oneに取り込まれます。［キャンセル］で閉じると何も取り込みません。

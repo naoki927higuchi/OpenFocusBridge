@@ -65,6 +65,21 @@ try
           && StackOptions.ReplaceImageExtension("abc", StackOptions.FormatOrDefault("PNG")) == "abc"
           && StackOptions.ReplaceImageExtension("a.v2", StackOptions.FormatOrDefault("PNG")) == "a.v2", "保存形式の切り替えで画像の拡張子だけを置き換える");
 
+    // --- 保存形式とCapture One（1.5.2、設計.md §3「保存形式とCapture One」） ---
+    Check(StackOptions.FormatsFor(true).Select(f => f.Id).SequenceEqual(["TIFF", "PNG", "JPEG"])
+          && StackOptions.FormatsFor(false).Select(f => f.Id).SequenceEqual(["TIFF", "PNG", "JPEG", "BMP", "WEBP"]),
+        "Capture Oneから開いたときはTIFF・PNG・JPEGだけ、直接起動は5形式");
+    Check(StackOptions.FormatOrDefault("WEBP", forC1: true).Id == "TIFF" && StackOptions.FormatOrDefault("BMP", forC1: true).Id == "TIFF"
+          && StackOptions.FormatOrDefault("PNG", forC1: true).Id == "PNG" && StackOptions.FormatOrDefault("WEBP").Id == "WEBP",
+        "記録がBMP・WebPでも、Capture Oneから開いたときはTIFF（直接起動ではそのまま）");
+    Check(StackOptions.ResolveFileName("x.bmp", tiff, out fnErr, forC1: true) == null && fnErr!.Contains("Capture One")
+          && StackOptions.ResolveFileName("x.WebP", tiff, out _, forC1: true) == null,
+        "Capture Oneから開いたとき、.bmp・.webp の名前は拒否");
+    Check(StackOptions.ResolveFileName("x.jpeg", tiff, out _, forC1: true) == "x.jpeg" && StackOptions.ResolveFileName("x.TIFF", tiff, out _, forC1: true) == "x.TIFF"
+          && StackOptions.ResolveFileName("x.png", tiff, out _, forC1: true) == "x.png" && StackOptions.ResolveFileName("x", StackOptions.FormatOrDefault("JPEG", true), out _, forC1: true) == "x.jpg"
+          && StackOptions.ResolveFileName("x.bmp", tiff, out _) == "x.bmp",
+        "Capture Oneが取り込める拡張子は従来どおり、直接起動では .bmp も可");
+
     // --- AppSettings ---
     var sp = Path.Combine(work, "settings.json");
     new AppSettings { MethodId = "C", FormatId = "PNG", AlignmentId = "openfocus" }.Save(sp);
