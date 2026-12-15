@@ -7,7 +7,7 @@
   2. ブリッジをフレームワーク依存・単一ファイル（win-x64、pdbなし）で発行する。
      利用者は .NET 10 Desktop Runtime（x64）を別に入れる（同梱しない）。
   3. bin\Package-<Version>\ に OpenFocusBridge-<Version>.coplugin（zip。ファイルを直下に置く）と .sha256 を作る。
-     中身：manifest.xml・icon.png・OpenFocusBridgePlugin.dll・OpenFocusBridge.exe・README.md・README.ja.md
+     中身：manifest.xml・icon.png・OpenFocusBridgePlugin.dll・OpenFocusBridge.exe・README.md・README.ja.md・LICENSE
   - PhaseOne.Plugin.dll は入れない（Capture One が持つ。SDKの指示）。
   - 既にある同じ版の .coplugin は上書きしない（-Force で作り直す）。Distribution\ への配置はしない（公開の準備のときに行う）。
 
@@ -53,7 +53,7 @@ if (-not $exeVer.StartsWith($Version)) { throw "OpenFocusBridge.exe の版数（
 
 Copy-Item (Join-Path $pluginDir 'OpenFocusBridgePlugin.dll'), (Join-Path $pluginDir 'manifest.xml'), (Join-Path $pluginDir 'icon.png') $stage
 Copy-Item $exe $stage
-Copy-Item (Join-Path $root 'README.md'), (Join-Path $root 'README.ja.md') $stage
+Copy-Item (Join-Path $root 'README.md'), (Join-Path $root 'README.ja.md'), (Join-Path $root 'LICENSE') $stage
 
 if (Test-Path $coplugin) { [System.IO.File]::Delete($coplugin) }
 Add-Type -AssemblyName System.IO.Compression.FileSystem

@@ -16,12 +16,13 @@
 | バージョン設定元 | `VERSION.txt`（3桁） |
 | Windowsリリース出力 | `bin/Release-<Version>/`（ブリッジ一式）と `bin/Release-<Version>/CaptureOnePlugin/`（プラグイン）。配置先と同じ構成 |
 | 検証方法 | `dotnet run --project OpenFocusBridge.Checks -c Release`（UIを使わない検証）。画面での確認は設計書 §6。Capture One上での確認はユーザーが `C:\usr\OpenFocusBridge` の配置で行う |
-| 公開先 | `Distribution/`（公開はユーザーの指示があるときのみ）。配布物は `.coplugin`（設計.md §7）。`scripts/Build-Coplugin.ps1` で `bin/Package-<Version>/` に作る |
+| 公開先 | ソースコードと配布物をGitHubで公開する前提（push・公開はユーザーの指示があるときのみ）。配布物は `.coplugin`（設計.md §7）。`scripts/Build-Coplugin.ps1` で `bin/Package-<Version>/` に作り、公開の準備で `Distribution/` へ `.coplugin`・`.sha256` を置いて `Distribution/README.md`・`README.ja.md` を更新する |
 | 配置先 | `C:\usr\OpenFocusBridge\`（下記「配置とCapture Oneへの登録」）。ユーザーデータは `%LOCALAPPDATA%\OpenFocusBridge\` にあり、配置先には置かない |
 | Capture Oneへの登録 | 開発中は、プラグインを `%LOCALAPPDATA%\CaptureOne\Plugins\<id>`（1.5.0から `naoki927higuchi.openfocusbridge`、1.4.0までは `local.openfocusbridge`）から `C:\usr\OpenFocusBridge\CaptureOnePlugin` へのジャンクションで登録（2026-12-14 ユーザー指示。配布の検討後も継続と決定）。「プログラムから開く」への登録は行わない（プラグイン経由にしたため） |
 | 利用者が別途用意するランタイム・外部ツール | .NET 10 Desktop Runtime（x64）、OpenFocus デスクトップ版（既定の場所 `C:\Program Files\OpenFocus\OpenFocus.exe`。アプリの［設定］で変更可） |
-| 製品ライセンス | 公開時に決定 |
-| 第三者ライセンス表記 | 公開時に決定（現時点でNuGetパッケージ・第三者ライブラリの同梱なし） |
+| 製品ライセンス | MIT（`LICENSE`、Copyright (c) 2026 af）。ソースコード・文書・アイコン・配布物のすべて。共通規約の既定（CC BY 4.0・ブランド素材の除外）は採らない（2026-12-15 ユーザー決定。設計.md §7「公開の方針」） |
+| 第三者ライセンス表記 | 不要（NuGetパッケージ・第三者ライブラリの同梱なし。`PhaseOne.Plugin.dll` は参照のみで同梱しない）。READMEに商標と非公式である旨を書く |
+| 文書の言語 | 日本語と英語。正本は日本語、英語は公式の翻訳（`README.ja.md` が正本、`README.md` が翻訳。`Distribution/` も同じ）。`LICENSE` は英語の原文が正 |
 
 ## 構成管理
 

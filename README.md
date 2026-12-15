@@ -2,13 +2,15 @@
 
 [日本語](README.ja.md)
 
+> This is the official English translation. The Japanese version ([README.ja.md](README.ja.md)) is authoritative; if the two differ, the Japanese version prevails.
+
 A Capture One plugin for Windows that focus-stacks the images you select in Capture One with [OpenFocus](https://openfocus.top/) and imports the result back into Capture One.
 
 Capture One exports the selected images as 16-bit TIFF. In the OpenFocusBridge window you choose the method and other options and start stacking; the result is imported into the same collection as the source images.
 
-## Tested environment and no warranty
+## Tested environment, warranty and support
 
-The author made this for their own setup. It has been tested with:
+The author made this for their own setup. It has been tested only with:
 
 | | Version |
 |---|---|
@@ -17,7 +19,9 @@ The author made this for their own setup. It has been tested with:
 | OpenFocus | Desktop 2.1.7 |
 | .NET | .NET 10 Desktop Runtime (x64) |
 
-**Other environments and versions are not guaranteed to work.** An update to Capture One or OpenFocus may break it. Bug reports are welcome, but fixes are not promised. Use at your own risk.
+- **Other versions, including future versions, are not guaranteed to work.** An update to Capture One or OpenFocus may break it.
+- The author has no obligation to fix bugs, to support new versions, or to answer questions. Bug reports are welcome, but no response is promised.
+- Use at your own risk (it is provided without warranty, as stated in the [License](#license)).
 
 ## Requirements (install separately)
 
@@ -29,7 +33,7 @@ The plugin does not include any of the following.
 
 ## Install
 
-1. Download `OpenFocusBridge-<version>.coplugin`.
+1. Download `OpenFocusBridge-<version>.coplugin` (see [Distribution](Distribution/README.md)).
 2. (Optional) Check the SHA256: run `Get-FileHash .\OpenFocusBridge-<version>.coplugin` in PowerShell and compare it with the `.sha256` file.
 3. In Capture One, open Edit > Preferences > Plugins, click **+**, and select the `.coplugin` file.
 4. Check that "OpenFocusBridge" appears in the list and is enabled.
@@ -62,11 +66,29 @@ If OpenFocus is not in the default location, you are asked for it when the windo
 
 Switch between Japanese and English in Settings > 言語 / Language. The first time, the language follows the Windows display language (English unless it is Japanese). The menu item in Capture One changes after Capture One is restarted.
 
-## Update and uninstall
+## Update
 
-- Update: without removing the old version, select the new `.coplugin` with **+** in the same way, and confirm overwriting when asked. If that fails, remove the old version, restart Capture One, and then install.
-- Uninstall: remove it in Preferences > Plugins.
-- Settings are stored in `%LOCALAPPDATA%\OpenFocusBridge\settings.json`. They remain after uninstalling; delete the folder by hand if you no longer need it.
+Without removing the old version, select the new `.coplugin` in the same way as installing (Preferences > Plugins > **+**), and confirm overwriting when asked. Your settings are kept.
+
+## Uninstall
+
+In Capture One, open Edit > Preferences > Plugins, select "OpenFocusBridge", and click **−** to remove it. There is no uninstaller or uninstall script.
+
+Removing it with **−** leaves OpenFocusBridge's settings and other data behind. **To remove the plugin data as well**, quit Capture One and run the following in PowerShell (type "PowerShell" in the Start menu to open it, paste the line, and press Enter).
+
+```powershell
+Remove-Item -LiteralPath "$env:LOCALAPPDATA\OpenFocusBridge", "$env:TEMP\OpenFocusBridge", "$env:LOCALAPPDATA\CaptureOne\Logs\Plugins\naoki927higuchi.openfocusbridge.log" -Recurse -Force -ErrorAction SilentlyContinue
+```
+
+What is removed:
+
+| Location | Contents |
+|---|---|
+| `%LOCALAPPDATA%\OpenFocusBridge\` | Settings (`settings.json`: selected options, OpenFocus location, language, window position and column widths) |
+| `%TEMP%\OpenFocusBridge\` | Temporary files used to exchange data with Capture One (normally not left behind, but may remain after a crash) |
+| `%LOCALAPPDATA%\CaptureOne\Logs\Plugins\naoki927higuchi.openfocusbridge.log` | Plugin log |
+
+Stacked results and images imported into Capture One are not removed.
 
 ## Troubleshooting
 
@@ -81,10 +103,21 @@ The plugin and OpenFocusBridge.exe are **not digitally signed**. Depending on yo
 | The stacking window does not open and asks you to install .NET | Install the .NET 10 Desktop Runtime (x64) (see Requirements) |
 | "OpenFocus not found" | See OpenFocus location |
 | Stacking fails | The error message shows the last lines of OpenFocus output. Also check that OpenFocus runs on its own |
+| Updating does not work | Remove the old version with **−**, restart Capture One, and then install the new `.coplugin` |
 
 - Plugin log: `%LOCALAPPDATA%\CaptureOne\Logs\Plugins\naoki927higuchi.openfocusbridge.log`
 - While stacking, a hidden work folder `.OpenFocusBridge-…` is created next to the exported images (in Capture One's temporary folder) and removed afterwards. It contains hard links to the images; the images themselves are not deleted.
 
+## Source code and building
+
+- `OpenFocusBridge`: the stacking window (WPF / .NET 10). Logic is in `OpenFocusBridge.Core`; checks are in `OpenFocusBridge.Checks` (`dotnet run --project OpenFocusBridge.Checks -c Release`).
+- `OpenFocusBridgePlugin`: the Capture One plugin (.NET Framework 4.7.2 / x64). Building it requires `PhaseOne.Plugin.dll` that comes with Capture One (default: `C:\Program Files\Capture One\Capture One\PluginHost\PhaseOne.Plugin.dll`; override with the MSBuild property `PhaseOnePluginDll`). This DLL is included neither in the repository nor in the release files.
+- After `dotnet build OpenFocusBridge.sln -c Release`, run `pwsh -File scripts\Build-Coplugin.ps1` to create the `.coplugin` and its SHA256 in `bin\Package-<version>\`.
+- The specification and its history are in [設計.md](設計.md), and the change log is [HISTORY.md](HISTORY.md) (both in Japanese only).
+
 ## License
 
-Not decided yet.
+[MIT License](LICENSE) (Copyright (c) 2026 af). It covers the source code, documents, icon and release files. The license terms are those of the English original (LICENSE).
+
+- Capture One, OpenFocus and .NET are not included in this plugin. Follow their respective terms of use.
+- Capture One, OpenFocus, .NET and Windows are trademarks or registered trademarks of their respective owners. This plugin is unofficial and is not affiliated with those owners.

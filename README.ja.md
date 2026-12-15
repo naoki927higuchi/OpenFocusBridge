@@ -2,13 +2,15 @@
 
 [English](README.md)
 
+> この日本語版が正本です。英語版（README.md）は公式の翻訳で、内容が食い違う場合は日本語版に従います。
+
 Capture Oneで選んだ画像を [OpenFocus](https://openfocus.top/) で深度合成（フォーカススタッキング）し、結果をCapture Oneに取り込むための、Windows用のCapture Oneプラグインです。
 
 Capture Oneが選んだ画像を16bit TIFFで書き出し、OpenFocusBridgeの画面で方式などを選んで合成すると、合成結果が元の画像と同じコレクションに取り込まれます。
 
-## 動作を確認した環境と保証の範囲
+## 動作確認環境と保証・サポートの範囲
 
-作者が自分の環境で使うために作ったものです。次の環境で動作を確認しています。
+作者が自分の環境で使うために作ったものです。動作を確認したのは次の環境だけです。
 
 | | 版 |
 |---|---|
@@ -17,7 +19,9 @@ Capture Oneが選んだ画像を16bit TIFFで書き出し、OpenFocusBridgeの�
 | OpenFocus | デスクトップ版 2.1.7 |
 | .NET | .NET 10 Desktop Runtime（x64） |
 
-**これ以外の環境・版での動作は保証しません。** Capture OneやOpenFocusの更新で動かなくなることがあります。不具合の報告は歓迎しますが、対応を約束するものではありません。使用は自己責任でお願いします。
+- **上記以外の版や、将来の版での動作は保証しません。** Capture OneやOpenFocusの更新で動かなくなることがあります。
+- 作者は、不具合の修正、新しい版への対応、質問への回答の義務を負いません。不具合の報告は歓迎しますが、対応を約束するものではありません。
+- 使用は自己責任でお願いします（[ライセンス](#ライセンス)のとおり無保証です）。
 
 ## 必要なもの（別途用意してください）
 
@@ -29,7 +33,7 @@ Capture Oneが選んだ画像を16bit TIFFで書き出し、OpenFocusBridgeの�
 
 ## 導入
 
-1. `OpenFocusBridge-<版>.coplugin` をダウンロードします。
+1. `OpenFocusBridge-<版>.coplugin` をダウンロードします（[Distribution](Distribution/README.ja.md)）。
 2. （任意）SHA256を確かめます。PowerShellで `Get-FileHash .\OpenFocusBridge-<版>.coplugin` を実行し、`.sha256` ファイルの値と同じか比べます。
 3. Capture Oneの［編集］→［環境設定］→［プラグイン］で［＋］を押し、`.coplugin` ファイルを選びます。
 4. 一覧に「OpenFocusBridge」が出て、有効になっていることを確かめます。
@@ -62,11 +66,29 @@ OpenFocusが既定の場所にないときは、画面が開いたときに案�
 
 ［設定］→［言語 / Language］で日本語と英語を切り替えられます。最初はWindowsの表示言語に合わせます（日本語以外は英語）。Capture Oneのメニューの項目名は、Capture Oneを再起動すると切り替わります。
 
-## 更新と削除
+## 更新
 
-- 更新：古い版を削除せずに、新しい `.coplugin` を同じ手順（［＋］）で選びます。上書きの確認が出たら上書きしてください。うまくいかないときは、古い版を削除し、Capture Oneを再起動してから入れてください。
-- 削除：［環境設定］→［プラグイン］で削除します。
-- 設定は `%LOCALAPPDATA%\OpenFocusBridge\settings.json` に保存されます。プラグインを削除しても残るので、不要なら手で消してください。
+古い版を削除せずに、新しい `.coplugin` を導入と同じ手順（［環境設定］→［プラグイン］→［＋］）で選びます。上書きの確認が出たら上書きしてください。設定は引き継がれます。
+
+## 削除（アンインストール）
+
+Capture Oneの［編集］→［環境設定］→［プラグイン］で「OpenFocusBridge」を選び、［−］を押して削除します。アンインストール用のプログラムやスクリプトはありません。
+
+［−］で削除しても、OpenFocusBridgeの設定などのデータは残ります。**プラグインのデータも含めて消す場合は**、Capture Oneを終了してから、PowerShellで次を実行してください（スタートメニューで「PowerShell」と入力して起動し、貼り付けてEnter）。
+
+```powershell
+Remove-Item -LiteralPath "$env:LOCALAPPDATA\OpenFocusBridge", "$env:TEMP\OpenFocusBridge", "$env:LOCALAPPDATA\CaptureOne\Logs\Plugins\naoki927higuchi.openfocusbridge.log" -Recurse -Force -ErrorAction SilentlyContinue
+```
+
+消えるもの：
+
+| 場所 | 中身 |
+|---|---|
+| `%LOCALAPPDATA%\OpenFocusBridge\` | 設定（`settings.json`：方式などの選択、OpenFocusの場所、言語、画面の位置・列幅） |
+| `%TEMP%\OpenFocusBridge\` | Capture Oneとの受け渡し用の一時ファイル（通常は残りませんが、異常終了などで残ることがあります） |
+| `%LOCALAPPDATA%\CaptureOne\Logs\Plugins\naoki927higuchi.openfocusbridge.log` | プラグインのログ |
+
+合成結果や、Capture Oneに取り込んだ画像は消えません。
 
 ## 困ったとき
 
@@ -81,10 +103,21 @@ OpenFocusが既定の場所にないときは、画面が開いたときに案�
 | 合成の画面が開かず、.NETのインストールを求められる | .NET 10 Desktop Runtime（x64）をインストールしてください（「必要なもの」） |
 | 「OpenFocusが見つかりません」 | 「OpenFocusの場所」を参照 |
 | 合成に失敗する | エラーの画面にOpenFocusの出力の最後の部分が出ます。OpenFocusを単体で起動して動くかも確かめてください |
+| 更新がうまくいかない | 古い版を［−］で削除し、Capture Oneを再起動してから、新しい `.coplugin` を入れてください |
 
 - プラグインのログ：`%LOCALAPPDATA%\CaptureOne\Logs\Plugins\naoki927higuchi.openfocusbridge.log`
 - 合成中、書き出された画像と同じフォルダー（Capture Oneの一時フォルダー）に隠しフォルダー `.OpenFocusBridge-…` を作業用に作り、終わると消します（中身は画像へのハードリンクで、画像そのものは消えません）。
 
+## ソースコードとビルド
+
+- `OpenFocusBridge`：合成の画面（WPF / .NET 10）。ロジックは `OpenFocusBridge.Core`、検証は `OpenFocusBridge.Checks`（`dotnet run --project OpenFocusBridge.Checks -c Release`）。
+- `OpenFocusBridgePlugin`：Capture Oneのプラグイン（.NET Framework 4.7.2 / x64）。ビルドにはCapture Oneに同梱の `PhaseOne.Plugin.dll` が必要です（既定は `C:\Program Files\Capture One\Capture One\PluginHost\PhaseOne.Plugin.dll`。MSBuildプロパティ `PhaseOnePluginDll` で変えられます）。このDLLはリポジトリにも配布物にも含みません。
+- `dotnet build OpenFocusBridge.sln -c Release` のあと、`pwsh -File scripts\Build-Coplugin.ps1` で `bin\Package-<版>\` に `.coplugin` とSHA256を作ります。
+- 仕様と経緯は [設計.md](設計.md)、変更履歴は [HISTORY.md](HISTORY.md)（どちらも日本語のみ）。
+
 ## ライセンス
 
-未定です。
+[MIT License](LICENSE)（Copyright (c) 2026 af）。ソースコード、文書、アイコン、配布物のすべてが対象です。ライセンスの条文は英語の原文（LICENSE）が正です。
+
+- Capture One、OpenFocus、.NETはこのプラグインに含まれていません。それぞれの利用条件に従ってください。
+- Capture One、OpenFocus、.NET、Windowsは、それぞれの権利者の商標または登録商標です。このプラグインは非公式のもので、これらの権利者とは関係ありません。
