@@ -43,7 +43,7 @@ Double-clicking a `.coplugin` file does not install it; use the steps above. Cop
 ## Usage
 
 1. In Capture One, select two or more images taken at different focus distances.
-2. From the **Image > Open With** submenu, choose **Focus stack with OpenFocus (OpenFocusBridge)**.
+2. From the **Image > Edit With** submenu, choose **Focus stack with OpenFocus (OpenFocusBridge)**.
 3. Capture One exports the images with its export settings (16-bit TIFF at 100% by default) and the OpenFocusBridge window opens.
 4. Choose the options and click **Stack with OpenFocus**.
 
